@@ -102,7 +102,9 @@ const labels=[];
 function drawObj(o,tm){
   const k=o.k,x=Math.round(o.x),y=Math.round(o.y);
   if(k==='player'){if(P.iv>0&&Math.floor(tm*20)%2)return;return drawPerson(P.x,P.y,P.walk,P.fx,P.fy,'#d9643a','#3b5a52',!alive,Math.max(P.swing,P.atk))}
-  if(k==='npc'){const f=o.f;drawPerson(f.x,f.y,f.walk,f.fx,f.fy,f.coat,f.hat,0,0);labels.push({x:f.x,y:f.y-27,t:f.name,c:'#fff'});if(f.st>0)labels.push({x:f.x,y:f.y-38,t:f.say,bub:1});return}
+  if(k==='npc'){const f=o.f;drawPerson(f.x,f.y,f.walk,f.fx,f.fy,f.coat,f.hat,0,f.swing);
+    if(f.act==='fish'&&f.w>0&&f.s&&f.s.water){const wx=Math.round(f.x+(f.s.water.x-f.x)*.55),wy=Math.round(f.y+(f.s.water.y-f.y)*.55);B.strokeStyle='#f4ecd8';B.lineWidth=1;B.beginPath();B.moveTo(Math.round(f.x)+.5,Math.round(f.y)-14);B.lineTo(wx+.5,wy);B.stroke();B.fillStyle='#e2582c';B.fillRect(wx-1,wy-1,2,2)}
+    if(Math.hypot(f.x-P.x,f.y-P.y)<64)labels.push({x:f.x,y:f.y-27,t:f.name,c:'#fff'});if(f.st>0)labels.push({x:f.x,y:f.y-38,t:f.say,bub:1});return}
   if(k==='tuft'){B.fillStyle='#4a7d48';B.fillRect(x,y-2,1,3);B.fillRect(x-2,y-1,1,2);B.fillRect(x+2,y-1,1,2);return}
   if(k==='flower'){B.fillStyle=['#f2e27a','#f0a6c0','#fff','#c9a6f0'][o.h*4|0];B.fillRect(x,y,2,2);return}
   if(k==='wave'){const a=Math.sin(tm*1.6+o.h*20);if(a>.2){B.fillStyle=a>.7?'#cfe6ee':'#8fbfd4';B.fillRect(x-3,y,3,1);B.fillRect(x,y-1,3,1);B.fillRect(x+3,y,2,1)}return}
@@ -142,7 +144,9 @@ function draw(tm){
   for(const o of placed)if(o.x>x0-30&&o.x<x1+30&&o.y>y0-10&&o.y<y1+40)list.push(o);
   const inV=v=>v.x>x0-160&&v.x<x1+160&&v.y>y0-160&&v.y<y1+160;
   for(const v of nearSettles(P.x,P.y,2))if(inV(v)){const ob=settleObjs(v);B.globalAlpha=.4;B.fillStyle='#be9f6e';pxEll(v.x,v.y+2,38+v.n*4,24+Math.round(v.n*2.6));B.globalAlpha=1;
-    for(const o of ob)list.push(o);for(const f of v.folk)list.push({k:'npc',x:f.x,y:f.y,f})}
+    for(const o of ob)list.push(o);for(const f of v.folk)if(!f.in)list.push({k:'npc',x:f.x,y:f.y,f})}
+  B.fillStyle='#b89c6a';B.globalAlpha=.55;for(const r of pairs)for(let i=0;i<r.pts.length;i++){const q=r.pts[i];if(q[2]&&q[0]>x0-4&&q[0]<x1+4&&q[1]>y0-4&&q[1]<y1+4&&i%7!==6)B.fillRect(Math.round(q[0])-2,Math.round(q[1])-1,4,3)}B.globalAlpha=1;
+  for(const f of walkers)list.push({k:'npc',x:f.x,y:f.y,f});
   for(const p of nearPois(P.x,P.y,1))if(inV(p)){B.globalAlpha=.3;B.fillStyle=p.type==='lair'?'#4a3a34':'#8c887f';pxEll(p.x,p.y+4,p.type==='ruin'?70:54,p.type==='ruin'?52:38);B.globalAlpha=1;for(const o of poiObjs(p))list.push(o)}
   const tr=!getDaily().dug&&treasure();if(tr)list.push(tr);
   for(const m of mobs)list.push({k:'mob',x:m.x,y:m.y,m});

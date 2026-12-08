@@ -64,15 +64,18 @@ button.go{background:var(--accent);color:#fff}
   <p id="mapt" style="font-size:11px;margin:8px 0 0"></p><div class="row"><button id="xMap">Close</button></div></div></div>
 <div class="modal" id="jobs"><div class="panel sheet"><h2>Today</h2><div id="jobl"></div>
   <div class="row"><button id="xJobs">Close</button></div></div></div>
+<div class="modal" id="talk"><div class="panel sheet"><h2 id="talkh"></h2><div id="talkl"></div>
+  <div class="row"><button id="bTalkX" style="display:none"></button><button id="xTalk">Goodbye</button></div></div></div>
 <div class="modal" id="jour"><div class="panel sheet"><h2>Journal</h2><div id="jourl"></div>
   <div class="row"><button id="xJour">Close</button></div></div></div>
 <div class="modal on" id="title"><div class="panel sheet">
-  <h1>FARHOLM</h1><p><b>An endless hand-grown world to settle, defend and wander.</b></p>
-  <p>Every region has its own creatures, ruins, lairs and standing stones — none of them drawn by hand, all of them grown from the land. Build a home, come back each day, and walk further than last time.</p>
+  <h1>FARHOLM</h1><p><b>A living world. Be whoever you like in it.</b></p>
+  <p>Fishing villages, timber camps, quarry holds, market towns: every community has its own people, trades and needs. Fish, farm, build, trade between towns, hunt monsters, or just wander and make friends.</p>
+  <p><label style="font-weight:700">Your name <input id="pname" maxlength="14" placeholder="Wanderer" style="font:inherit;padding:6px;width:150px;border:3px solid var(--ink);background:var(--paper)"></label></p>
   <p><label style="font-weight:700">Realm <select id="realm" style="font:inherit;padding:6px;border:3px solid var(--ink);background:var(--paper)"></select></label></p>
   <p style="font-size:11px;opacity:.8">Move: drag / WASD · Strike: button / Space · Act: E, Q · Make C · Jobs J · Map M · Journal B</p>
   <div class="row" style="justify-content:center"><button class="go" id="bPlay">Begin</button><button id="bNew">Restart realm</button></div>
 </div></div>
-<script src="js/core.js"></script><script src="js/life.js"></script><script src="js/draw.js"></script><script src="js/game.js"></script>
+<script src="js/core.js"></script><script src="js/life.js"></script><script src="js/folk.js"></script><script src="js/draw.js"></script><script src="js/game.js"></script>
 </body>
 </html>

@@ -130,7 +130,7 @@ function hurtPlayer(d,el,m){if(P.iv>0||!alive)return;d=Math.max(1,Math.round(d))
   if(el===1)P.burn=3;else if(el===2){st.heat=Math.max(0,st.heat-14);P.slow=2}else if(el===3)P.poison=5;
   const th=cv('thorns');if(th&&m)hitMob(m,th*3,FIST,0,0);
   if(m&&m.mods.includes('Vampiric'))m.hp=Math.min(m.mhp,m.hp+d*2)}
-function pdmg(w){return w.dmg*(1+(P.lvl-1)*.07)*(1+cv('might')*.1)*(blessed('might')?1.4:1)}
+function pdmg(w){return(1+(skl('hunt')-1)*.03)*w.dmg*(1+(P.lvl-1)*.07)*(1+cv('might')*.1)*(blessed('might')?1.4:1)}
 function attack(){if(!alive||P.acd>0||fish||!started)return;const w=P.wep||FIST;P.acd=w.cd;P.atk=.2;
   let tg=null,bd=w.rng?175:w.range+16;for(const m of mobs){const d=Math.hypot(m.x-P.x,m.y-P.y)-m.rad;if(d<bd&&!m.hidden){bd=d;tg=m}}
   if(tg){const d=Math.hypot(tg.x-P.x,tg.y-P.y)||1;P.fx=(tg.x-P.x)/d;P.fy=(tg.y-P.y)/d}
@@ -155,6 +155,7 @@ function killMob(m){const i=mobs.indexOf(m);if(i<0)return;mobs.splice(i,1);const
   else if(Math.random()<(elite?.6:.04)*lk)dropLoot(m.x,m.y,m.L+(elite?1:0));
   if(m.mods.includes('Splitting')&&!m.split)for(let k=0;k<2;k++){const c=spawnMob(sp,m.x+(k?8:-8),m.y,Math.max(0,m.L-1));c.split=1;c.aggro=true;c.hp=c.mhp*=.5}
   bestiary[sp.seed]=(bestiary[sp.seed]||0)+1;if(bestiary[sp.seed]===1)toast('New creature recorded: '+sp.name);
+  sk('hunt',2+m.L);{const ns=nearSettles(m.x,m.y,1)[0];if(ns&&ns.d<340&&sp.beh!=='skittish')addRep(ns,.5)}
   stats.kills++;getDaily().kills=(daily.kills||0)+1;
   P.xp+=Math.round((4+m.L*3)*(m.boss?6:elite?2.5:1));
   while(P.xp>=xpNeed(P.lvl)){P.xp-=xpNeed(P.lvl);P.lvl++;st.hp=maxHp();toast('Level '+P.lvl+'! You feel stronger.')}

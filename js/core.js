@@ -77,7 +77,7 @@ function tileObj(tx,ty){
   const type=terrain(x,y),tab=SPAWN[type];let acc=0;
   for(const [k,p,minT] of tab){acc+=p;if(r0<acc){
     if(minT&&T.t<minT)return null;
-    if(k!=='tuft'&&k!=='flower'&&k!=='wave'){const sv=settle(Math.floor(x/SC),Math.floor(y/SC));if(sv&&age>=sv.arr&&Math.hypot(sv.x-x,sv.y-y)<84)return null;
+    if(k!=='tuft'&&k!=='flower'&&k!=='wave'){const sv=settle(Math.floor(x/SC),Math.floor(y/SC));if(sv&&age>=sv.arr&&Math.hypot(sv.x-x,sv.y-y)<100)return null;
       const pv=poi(Math.floor(x/PC),Math.floor(y/PC));if(pv&&Math.hypot(pv.x-x,pv.y-y)<72)return null}
     const key=tx+','+ty,o={k,x,y,key,s:.85+h2(tx,ty,104)*.45,h:h2(tx,ty,105)};
     const m=mods.get(key);
@@ -105,19 +105,22 @@ const SC=720,settleCache=new Map();
 const SYL=['ma','ra','to','li','ken','osa','bel','dru','fin','yo','ka','ne','sol','ti','wen','ari','ho','mi','vu','sha','gor','eth','ul','zan'];
 function nameOf(a,b,s){const n=2+(h2(a,b,s)*2|0);let r='';for(let i=0;i<n;i++)r+=SYL[h2(a,b,s+i+1)*SYL.length|0];return r[0].toUpperCase()+r.slice(1)}
 const SLOTS=[['fire',0,0],['home',-28,-14],['board',26,10],['garden',30,-22],['woodpile',-34,14],['hut',40,-50],['well',-8,38],['garden',52,-22],
- ['lantern',12,-10],['flowerbed',-28,4],['stall',-50,-40],['hut',-62,30],['garden',30,-44],['lantern',-40,-28]];
+ ['lantern',12,-10],['flowerbed',-28,4],['stall',-50,-40],['hut',-62,30],['garden',30,-44],['lantern',-40,-28],
+ ['hut',74,-8],['garden',-72,-10],['hut',10,60],['lantern',40,32],['hut',-28,-62],['flowerbed',56,10],['hut',78,38],['hut',-84,-42]];
 function settle(cx,cy){const k=cx+','+cy;let s=settleCache.get(k);if(s!==undefined)return s;s=null;
-  if(h2(cx,cy,300)<.55){const x=Math.floor((cx+.2+h2(cx,cy,302)*.6)*SC/16)*16+8,y=Math.floor((cy+.2+h2(cx,cy,303)*.6)*SC/16)*16+8,t=terrain(x,y);
-    if(t>=2&&t!==10)s={k,cx,cy,x,y,arr:(h2(cx,cy,301)*1.4-.4)*100,name:nameOf(cx,cy,310),n:-1,objs:[],folk:[]}}
+  if(h2(cx,cy,300)<.8){const x=Math.floor((cx+.2+h2(cx,cy,302)*.6)*SC/16)*16+8,y=Math.floor((cy+.2+h2(cx,cy,303)*.6)*SC/16)*16+8,t=terrain(x,y);
+    if(t>=2&&t!==10){let water=null,rock=false;
+      for(const R of[100,150])for(let a=0;a<8;a++){const wx=x+Math.cos(a/8*TAU)*R,wy=y+Math.sin(a/8*TAU)*R,tt=terrain(wx,wy);if(tt===10)rock=true;
+        if(tt<2&&!water){const lx=x+Math.cos(a/8*TAU)*(R-26),ly=y+Math.sin(a/8*TAU)*(R-26);if(terrain(lx,ly)>=2)water={x:wx,y:wy,lx,ly}}}
+      const type=h2(cx,cy,304)<.12?'market':water?'fishing':rock?'mining':t===4||t===5||t===9?'timber':t===7?'herding':t===8?'caravan':t===6?'ice':t===2?'fishing':'farming';
+      s={k,cx,cy,x,y,arr:(h2(cx,cy,301)*1.4-.75)*100,name:nameOf(cx,cy,310),n:-1,objs:[],folk:[],type,water,hue:h2(cx,cy,305)*360|0};
+      s.full=s.name+CTYPE[type].sfx[h2(cx,cy,306)*3|0]}}
   settleCache.set(k,s);return s}
 function settleObjs(s){const n=Math.min(SLOTS.length,2+Math.floor((age-s.arr)/2.5));if(n===s.n)return s.objs;s.n=n;s.objs=[];
   for(let i=0;i<n;i++){let[k,dx,dy]=SLOTS[i];const x=s.x+dx,y=s.y+dy;if(terrain(x,y)<2)continue;
     if(k==='home')k=n<4?'tent':n<8?'hut':'house';else if(k==='hut'&&n>=i+6)k='house';
     s.objs.push({k,x,y,key:'s'+s.k+':'+i,h:h2(s.cx+i,s.cy,320),s:1,owner:s})}
-  const want=Math.min(4,1+(n>>2));
-  while(s.folk.length<want){const i=s.folk.length;s.folk.push({name:i?nameOf(s.cx,s.cy,330+i*5):s.name,x:s.x+10+i*8,y:s.y+14,tx:s.x,ty:s.y+14,w:Math.random()*3,walk:0,fx:0,fy:1,st:0,say:'',
-    coat:'hsl('+(h2(s.cx,s.cy,340+i)*360|0)+',45%,52%)',hat:'hsl('+(h2(s.cx,s.cy,350+i)*360|0)+',30%,32%)'})}
-  return s.objs}
+  ensureFolk(s);return s.objs}
 function nearSettles(x,y,R){const a=[],cx=Math.floor(x/SC),cy=Math.floor(y/SC);
   for(let j=-R;j<=R;j++)for(let i=-R;i<=R;i++){const s=settle(cx+i,cy+j);if(s&&age>=s.arr){s.d=Math.hypot(s.x-x,s.y-y);a.push(s)}}
   return a.sort((a,b)=>a.d-b.d)}

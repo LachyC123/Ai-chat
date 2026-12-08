@@ -28,20 +28,20 @@ const RECIPES=[
 const BLESS=[['swift','Swiftness','you move faster'],['might','Might','you hit harder'],['hale','Renewal','your wounds close'],['luck','Fortune','creatures drop more'],['warm','the Hearth','the cold cannot touch you']];
 
 function hashStr(t){let n=7;for(const c of t)n=Math.imul(n,31)+c.charCodeAt(0)|0;return n}
-function resetCaches(){chunks.clear();objCache.clear();settleCache.clear();poiCache.clear();speciesCache.clear();shaken.clear();mobs=[];proj=[];slash=null;fx.length=0}
+function resetCaches(){roadCache.clear();walkers=[];pairs=[];curSettle=null;chunks.clear();objCache.clear();settleCache.clear();poiCache.clear();speciesCache.clear();shaken.clear();mobs=[];proj=[];slash=null;fx.length=0}
 function newP(x,y){return{x,y,fx:0,fy:1,walk:0,swing:0,atk:0,acd:0,iv:0,burn:0,poison:0,slow:0,xp:0,lvl:1,wep:null,charm:null,bless:null}}
 function newWorld(){
   seed=hashStr(realm);resetCaches();mods=new Map();placed=[];loot=[];worldStart=Date.now();clock=DAY*.08;age=0;
-  daily={day:0,jobs:[],dug:false,kills:0};bestiary={};regions={};opened=new Set();cleared=new Set();stats={kills:0,bosses:0,ruins:0};shrineDay={};
+  daily={day:0,jobs:[],dug:false,kills:0};bestiary={};regions={};opened=new Set();cleared=new Set();stats={kills:0,bosses:0,ruins:0};shrineDay={};rep={};skills={};parcels=[];claimed=new Set();known=new Set();
   let sx=0,sy=0;
   out:for(let r=0;r<400;r++)for(let a=0;a<12;a++){const x=Math.cos(a/12*TAU)*r*120,y=Math.sin(a/12*TAU)*r*120,t=terrain(x,y);if(t===3||(t===4&&r>40)){sx=x;sy=y;break out}}
   const ns=nearSettles(sx,sy,3)[0];if(ns)for(const[a,b]of[[110,60],[-110,60],[0,120],[0,-120]])if(terrain(ns.x+a,ns.y+b)>=2){sx=ns.x+a;sy=ns.y+b;break}
   P=newP(sx,sy);home={x:sx,y:sy};origin={x:sx,y:sy};st={hp:100,food:85,water:85,heat:90};inv={};alive=true;fish=null;invDirty=true}
 function save(){if(!started)return;try{localStorage.setItem('farholm3:'+realm,JSON.stringify({P:{x:P.x,y:P.y,xp:P.xp,lvl:P.lvl,wep:P.wep,charm:P.charm,bless:P.bless},st,inv,clock,home,origin,mods:[...mods],placed,loot,worldStart,daily,
-  bestiary,regions,opened:[...opened],cleared:[...cleared],stats,shrineDay}));localStorage.setItem('farholm3:last',realm)}catch(e){}}
+  bestiary,regions,opened:[...opened],cleared:[...cleared],stats,shrineDay,rep,skills,parcels,claimed:[...claimed],known:[...known]}));localStorage.setItem('farholm3:last',realm)}catch(e){}}
 function load(){try{const d=JSON.parse(localStorage.getItem('farholm3:'+realm));if(!d)return false;
   seed=hashStr(realm);resetCaches();P=Object.assign(newP(d.P.x,d.P.y),d.P);st=d.st;inv=d.inv;clock=d.clock;home=d.home;origin=d.origin;mods=new Map(d.mods);placed=d.placed;loot=d.loot||[];worldStart=d.worldStart;daily=d.daily;
-  bestiary=d.bestiary;regions=d.regions;opened=new Set(d.opened);cleared=new Set(d.cleared);stats=d.stats;shrineDay=d.shrineDay;alive=true;return true}catch(e){return false}}
+  bestiary=d.bestiary;regions=d.regions;opened=new Set(d.opened);cleared=new Set(d.cleared);stats=d.stats;shrineDay=d.shrineDay;rep=d.rep||{};skills=d.skills||{};parcels=d.parcels||[];claimed=new Set(d.claimed);known=new Set(d.known);alive=true;return true}catch(e){return false}}
 
 function toast(m){const t=$('toast');t.textContent=m;t.style.opacity=1;clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.opacity=0,2600)}
 function give(id,n,x,y){inv[id]=(inv[id]||0)+n;invDirty=true;fx.push({x:x??P.x,y:(y??P.y)-18,t:0,txt:'+'+n+' '+ITEMS[id][0],col:'#f4ecd8'})}
@@ -52,20 +52,9 @@ function phase(){return(clock/DAY)%1}
 function darkness(){return clamp(.5-(Math.sin(phase()*TAU)+.35)*2,0,1)}
 function today(){return Math.floor(Date.now()/864e5)}
 function getDaily(){const D=today();if(daily.day!==D)daily={day:D,jobs:[],dug:false,kills:0};return daily}
-const JOBK=[['wood',4,4],['branch',6,4],['stone',5,3],['fiber',5,3],['fish',1,3],['berry',6,6],['bone',2,3],['hide',2,2]];
-function jobs(){const D=today()%100000;return nearSettles(home.x,home.y,4).slice(0,3).map(s=>{const J=JOBK[h2(s.cx*7+D,s.cy*13-D,400)*JOBK.length|0];
-  return{s,id:s.k,item:J[0],q:J[1]+(h2(s.cx+D,s.cy,401)*J[2]|0),pay:5+(h2(s.cx,s.cy+D,402)*8|0)}})}
 function treasure(){const D=today()%100000;for(let i=0;i<10;i++){const a=h2(D,i,410)*TAU,d=450+h2(D,i,411)*900,x=home.x+Math.cos(a)*d,y=home.y+Math.sin(a)*d;if(terrain(x,y)>=2)return{k:'xmark',x,y,h:0}}return null}
 function dirTxt(x,y){const dx=x-P.x,dy=y-P.y,d=Math.hypot(dx,dy);if(d<60)return'right here';
   return Math.round(d/8)+' steps '+['E','SE','S','SW','W','NW','N','NE'][Math.round(Math.atan2(dy,dx)/TAU*8+8)%8]}
-const LINES=['Fine day for it.','Need more wood…','Check the board!','Welcome, neighbour.','The roof is coming along.','Seen any fish?','More folk arrive every week.','Stay near a fire at night.','Things prowl the ruins.'];
-function updFolk(dt){for(const s of nearSettles(P.x,P.y,1)){if(s.d>560)continue;const objs=settleObjs(s);if(!objs.length)continue;
-  for(const f of s.folk){if(f.st>0)f.st-=dt;
-    if(f.w>0){f.w-=dt;f.walk=0;if(f.w<=0){if(dkNow>.6){f.tx=s.x+(Math.random()-.5)*30;f.ty=s.y+12+Math.random()*8}else{const o=objs[Math.random()*objs.length|0];f.tx=o.x+(Math.random()-.5)*30;f.ty=o.y+10+Math.random()*10}
-      if(Math.random()<.3&&Math.hypot(f.x-P.x,f.y-P.y)<110){f.say=bloodMoon()&&dkNow>.5?'That moon… stay close.':rain>.3?'This weather…':dkNow>.6?'Good night.':LINES[Math.random()*LINES.length|0];f.st=3.2}}}
-    else{const dx=f.tx-f.x,dy=f.ty-f.y,d=Math.hypot(dx,dy);if(d<2||terrain(f.x+dx/d*4,f.y+dy/d*4)<2)f.w=1+Math.random()*5;
-      else{f.fx=dx/d;f.fy=dy/d;f.x+=f.fx*24*dt;f.y+=f.fy*24*dt;f.walk+=dt*8}}}}}
-
 /* ---------- actions ---------- */
 function equip(it,x,y){const old=it.charm?P.charm:P.wep;if(it.charm)P.charm=it;else P.wep=it;if(old)loot.push({x:x??P.x,y:(y??P.y)+6,it:old});st.hp=Math.min(st.hp,maxHp());invDirty=true;toast('Equipped '+it.name+(it.charm?' — '+it.desc:' — '+it.dmg+' damage'))}
 function findActions(){
@@ -77,13 +66,16 @@ function findActions(){
     if(!ok)return;const d=Math.hypot(o.x-P.x,o.y-P.y);if(d<bd){bd=d;best=o}});
   target=best;const a=[];
   let lt=null,ld=22;for(const l of loot){const d=Math.hypot(l.x-P.x,l.y-P.y);if(d<ld){ld=d;lt=l}}
+  let tf=null,td=24;for(const s of nearSettles(P.x,P.y,1))if(s.d<260)for(const f of s.folk){const d=Math.hypot(f.x-P.x,f.y-P.y);if(!f.in&&d<td){td=d;tf=f}}
+  for(const f of walkers){const d=Math.hypot(f.x-P.x,f.y-P.y);if(d<td){td=d;tf=f}}
+  if(tf)a.push({l:'Talk to '+tf.name,f:()=>openTalk(tf)});
   if(lt)a.push({l:'Take '+lt.it.name,f(){loot.splice(loot.indexOf(lt),1);equip(lt.it,lt.x,lt.y)}});
   if(best){const o=best;
-    if(PICK[o.k])a.push({l:PICK[o.k][2],f(){give(PICK[o.k][0],PICK[o.k][1],o.x,o.y);mods.set(o.key,clock);dirty(o)}});
-    else if(o.k==='bush')a.push({l:'Pick berries',f(){give('berry',2+(o.h*2|0),o.x,o.y);mods.set(o.key,clock);dirty(o)}});
+    if(PICK[o.k])a.push({l:PICK[o.k][2],f(){give(PICK[o.k][0],PICK[o.k][1]+(Math.random()<(skl('forage')-1)*.06?1:0),o.x,o.y);sk('forage',1);mods.set(o.key,clock);dirty(o)}});
+    else if(o.k==='bush')a.push({l:'Pick berries',f(){give('berry',2+(o.h*2|0)+(Math.random()<(skl('forage')-1)*.06?1:0),o.x,o.y);sk('forage',1);mods.set(o.key,clock);dirty(o)}});
     else if(TREES[o.k])a.push(inv.axe?{l:'Chop',f:()=>chop(o)}:{l:'Shake tree',f:()=>shakeTree(o)});
-    else if(o.k==='fire'){if(inv.rawfish)a.push({l:'Cook fish',f(){inv.rawfish--;give('fish',1,o.x,o.y);puff(o.x,o.y-8,'#ddd',5)}});
-      else if(inv.meat)a.push({l:'Roast meat',f(){inv.meat--;give('steak',1,o.x,o.y);puff(o.x,o.y-8,'#ddd',5)}})}
+    else if(o.k==='fire'){if(inv.rawfish)a.push({l:'Cook fish',f(){inv.rawfish--;give('fish',1,o.x,o.y);sk('cook',2);puff(o.x,o.y-8,'#ddd',5)}});
+      else if(inv.meat)a.push({l:'Roast meat',f(){inv.meat--;give('steak',1,o.x,o.y);sk('cook',2);puff(o.x,o.y-8,'#ddd',5)}})}
     else if(o.k==='bed')a.push({l:'Sleep',f:sleep});
     else if(o.k==='board')a.push({l:'Jobs & trade',f:()=>$('bJobs').onclick()});
     else if(o.k==='plot')a.push({l:'Harvest',f(){give('berry',4,o.x,o.y);o.t=clock}});
@@ -105,14 +97,14 @@ function shakeTree(o){P.swing=.3;hit={key:o.key,t:.3};const n=shaken.get(o.key)|
   if(n>=2){toast('Nothing more falls. An axe would help.');return}
   shaken.set(o.key,n+1);give('branch',1,o.x,o.y-10);puff(o.x,o.y-18,'#6c9a55',4)}
 function chop(o){P.swing=.3;hit={key:o.key,t:.3};puff(o.x,o.y-8,'#b07a3f',4);
-  o.hp=(o.hp||4)-1;if(o.hp<=0){give('wood',3,o.x,o.y);give('branch',1,o.x,o.y-10);mods.set(o.key,-1);dirty(o)}}
+  o.hp=(o.hp||4)-1;if(o.hp<=0){sk('wood',3);give('wood',3+Math.floor((skl('wood')-1)/3),o.x,o.y);give('branch',1,o.x,o.y-10);mods.set(o.key,-1);dirty(o)}}
 function sleep(){if(darkness()<.3&&phase()<.45){toast('Too bright to sleep. Come back at dusk.');return}
   if(mobs.some(m=>m.aggro&&Math.hypot(m.x-P.x,m.y-P.y)<140)){toast('You cannot sleep with danger this close.');return}
   clock=(Math.floor(clock/DAY)+1)*DAY+DAY*.02;st.hp=Math.min(maxHp(),st.hp+40);st.food=Math.max(5,st.food-15);st.water=Math.max(5,st.water-15);st.heat=90;
   home={x:P.x,y:P.y};objCache.clear();mobs=mobs.filter(m=>m.boss);toast('You wake at dawn, rested.');save()}
 function startFish(w){fish={ph:'wait',t:1.2+Math.random()*3.5,x:w.x+(w.x-P.x)*.8,y:w.y+(w.y-P.y)*.8,m:0,dir:1,z:.3+Math.random()*.4}}
-function reel(){if(fish.ph==='bite'){if(Math.abs(fish.m-fish.z)<.13){give('rawfish',1);toast('A good catch!')}else toast('It slipped the hook.')}fish=null}
-function eat(id){const it=ITEMS[id];if(!it[2]||!inv[id])return;inv[id]--;st.food=Math.min(100,st.food+it[2]);st.water=Math.min(100,st.water+it[3]);
+function reel(){if(fish.ph==='bite'){if(Math.abs(fish.m-fish.z)<.13+(skl('fish')-1)*.01){sk('fish',4);give('rawfish',Math.random()<(skl('fish')-1)*.05?2:1);toast('A good catch!')}else toast('It slipped the hook.')}fish=null}
+function eat(id){const it=ITEMS[id];if(!it[2]||!inv[id])return;inv[id]--;st.food=Math.min(100,st.food+it[2]*(id==='fish'||id==='steak'?1+(skl('cook')-1)*.05:1));st.water=Math.min(100,st.water+it[3]);
   if(id==='rawfish'||id==='meat'){st.hp=Math.max(1,st.hp-6);toast('Raw… cook it at a fire next time.')}invDirty=true}
 function craft(r){
   for(const k in r.need)if((inv[k]||0)<r.need[k])return;
@@ -121,7 +113,7 @@ function craft(r){
   if(r.snap){px=Math.floor(px/16)*16+8;py=Math.floor(py/16)*16+8;if(placed.some(o=>o.x===px&&o.y===py)){toast('Something is already there.');return}
     let blocked=false;eachNear(px,py,12,o=>{if(SOLID[o.k]&&o.k!=='wall'&&Math.hypot(o.x-px,o.y-py)<10)blocked=true});if(blocked){toast('Clear that spot first.');return}}
   if(r.place&&terrain(px,py)<2){toast('Not in the water.');return}
-  for(const k in r.need)inv[k]-=r.need[k];
+  const keep=r.place&&Math.random()<(skl('build')-1)*.05;if(!keep)for(const k in r.need)inv[k]-=r.need[k];else toast('Deft work: materials saved.');if(r.place)sk('build',2);
   const sd=(Math.random()*2e9)|0;
   if(r.wep!==undefined)equip(genWeapon(sd,r.tier+1,r.wep));
   else if(r.roll==='w')equip(genWeapon(sd,lvlAt(P.x,P.y)+1));
@@ -164,6 +156,7 @@ function update(dt){
   }
   tick-=dt;if(tick<=0){tick=.5;poiTick();
     const rg=region(P.x,P.y);if(rg.k!==curRegion.k){curRegion=rg;if(!regions[rg.k]){regions[rg.k]=1;if(Object.keys(regions).length>1)toast('Discovered: '+rg.name)}}
+    const cs=nearSettles(P.x,P.y,1)[0],ins=cs&&cs.d<130;if(ins&&curSettle!==cs){curSettle=cs;toast(cs.full+', a '+CTYPE[cs.type].t+'. You are '+TIERS[tier(cs)]+' here.')}else if(!ins&&(!cs||cs.d>220))curSettle=null;
     const nd=Math.floor(clock/DAY);if(dkNow>.3&&moonDay!==nd){moonDay=nd;if(bloodMoon())toast('The moon rises red. They will come in numbers tonight.')}}
   spawner(dt);updateMobs(dt);
   for(let i=fx.length-1;i>=0;i--){const f=fx[i];f.t+=dt;if(f.c){f.x+=f.vx*dt;f.y+=f.vy*dt;f.vy+=110*dt}else f.y-=14*dt;if(f.t>(f.c?.6:1.1))fx.splice(i,1)}
@@ -177,7 +170,7 @@ function ui(dt){
   if(uiT<=0){uiT=.25;
     gauge('gH',st.hp/maxHp()*100,P.poison>0?'#7ab03a':'#d0453f');gauge('gF',st.food,'#e39a3c');gauge('gW',st.water,'#3f93c4');gauge('gT',st.heat,'#d9643a');
     const p=phase(),hr=(6+p*24)%24,hh=hr|0,mm=((hr-hh)*6|0)*10,here=terrain(P.x,P.y);
-    $('clock').innerHTML=`Day ${Math.floor(clock/DAY)+1} · ${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')}${bloodMoon()&&dkNow>.3?' · <span style="color:#b0402a">red moon</span>':''}<br>${curRegion.name||''}<br>${NAMES[here]}${rain>.3?(curT<.26?' · snow':' · rain'):''}<br>Lv ${P.lvl} · threat ${lvlAt(P.x,P.y)}`;
+    $('clock').innerHTML=`Day ${Math.floor(clock/DAY)+1} · ${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')}${bloodMoon()&&dkNow>.3?' · <span style="color:#b0402a">red moon</span>':''}<br>${curRegion.name||''}<br>${NAMES[here]}${rain>.3?(curT<.26?' · snow':' · rain'):''}<br>${title()} · Lv ${P.lvl} · threat ${lvlAt(P.x,P.y)}`;
     acts=findActions();const sig=acts.map(a=>a.l).join('|');
     if(sig!==actSig){actSig=sig;const el=$('ctx');el.innerHTML='';acts.forEach((a,i)=>{const b=document.createElement('button');b.textContent=a.l;if(i===0||a.go)b.className='go';
       b.onpointerdown=e=>{e.stopPropagation();doAct(i)};el.appendChild(b)})}
@@ -194,23 +187,22 @@ function renderRecipes(){const el=$('recs');el.innerHTML='';const nb=!!nearPlace
     if(r.bench&&!nb)ok=false;if(r.tool&&inv[r.id])ok=false;
     const d=document.createElement('div');d.className='rec';d.innerHTML=`<div><b>${r.name}</b><small>${r.d}</small><span class="need">${need}${r.bench?` · <span class="${nb?'':'no'}">near workbench</span>`:''}</span></div>`;
     const b=document.createElement('button');b.textContent=r.tool&&inv[r.id]?'Owned':'Make';b.disabled=!ok;b.onclick=()=>craft(r);d.appendChild(b);el.appendChild(d)}}
-function renderJobs(){const el=$('jobl'),d=getDaily(),tr=treasure(),ns=nearSettles(P.x,P.y,1)[0],near=ns&&ns.d<90?ns:null,around=nearSettles(home.x,home.y,4);
-  el.innerHTML=`<p style="margin:0 0 8px"><b>${realm}</b> · world day ${Math.floor(age)+1} · ${around.length} settler camps near home, more arriving over time.</p>
+function renderJobs(){const el=$('jobl'),d=getDaily(),tr=treasure(),ns=nearSettles(P.x,P.y,1)[0],near=ns&&ns.d<140?ns:null;
+  el.innerHTML=`<p style="margin:0 0 8px"><b>${pname} the ${title()}</b> · ${realm} · world day ${Math.floor(age)+1}</p>
    <div class="rec"><div><b>Buried treasure</b><small>${d.dug?'Found today. A new one is buried tomorrow.':tr?'Look for the red X: '+dirTxt(tr.x,tr.y)+'.':'None today.'}</small></div></div>`;
-  const add=(html,label,can,fn)=>{const r=document.createElement('div');r.className='rec';r.innerHTML=html;const b=document.createElement('button');b.textContent=label;b.disabled=!can;b.onclick=fn;r.appendChild(b);el.appendChild(r)};
+  const add=(html,label,can,fn)=>{const r=document.createElement('div');r.className='rec';r.innerHTML=html;if(label){const b=document.createElement('button');b.textContent=label;b.disabled=!can;b.onclick=fn;r.appendChild(b)}el.appendChild(r)};
   const bd=d.jobs.includes('cull');add(`<div><b>Bounty: cull 6 creatures</b><small>Pays 15 coins. Keeps the roads safe.</small><span class="need ${(d.kills||0)<6?'no':''}">${Math.min(6,d.kills||0)}/6 today</span></div>`,bd?'Done':'Claim',!bd&&(d.kills||0)>=6,()=>{d.jobs.push('cull');give('coin',15);save();renderJobs()});
-  for(const j of jobs()){const done=d.jobs.includes(j.id),have=inv[j.item]||0,can=!done&&have>=j.q&&Math.hypot(j.s.x-P.x,j.s.y-P.y)<90;
-    add(`<div><b>${j.s.name} needs ${j.q} ${ITEMS[j.item][0].toLowerCase()}</b><small>Pays ${j.pay} coins · camp is ${dirTxt(j.s.x,j.s.y)}</small><span class="need ${have<j.q?'no':''}">You have ${have}/${j.q}</span></div>`,done?'Done':'Deliver',can,
-      ()=>{inv[j.item]-=j.q;d.jobs.push(j.id);give('coin',j.pay);toast(j.s.name+' thanks you.');invDirty=true;save();renderJobs()})}
-  el.insertAdjacentHTML('beforeend',`<h2 style="margin-top:14px">Trade</h2>${near?'':'<p style="margin:0">Stand in a neighbour\'s camp to trade.</p>'}`);
-  if(near)for(const[id,n,c]of[['wood',5,4],['fish',1,3],['lantern',1,10],['flowerbed',1,6]])
-    add(`<div><b>${n} ${ITEMS[id][0].toLowerCase()}</b><small>${c} coins · you have ${inv.coin||0}</small></div>`,'Buy',(inv.coin||0)>=c,()=>{inv.coin-=c;give(id,n);invDirty=true;renderJobs()})}
+  for(const p of parcels)add(`<div><b>Parcel for ${p.toName}</b><small>From ${p.from} · ${dirTxt(p.x,p.y)} · pays ${p.pay} coins. Hand it to anyone there.</small></div>`);
+  el.insertAdjacentHTML('beforeend',`<h2 style="margin-top:14px">${near?'Notice board: '+near.full:'Notice board'}</h2>${near?'':'<p style="margin:0">Visit a community to see who needs what. Talk to people to take work.</p>'}`);
+  if(near)near.folk.forEach((f,i)=>{const t=taskFor(near,i);add(`<div><b>${f.name}, ${ROLE[f.role].t.toLowerCase()}</b><small>${t.txt}${t.pay?' · '+t.pay+' coins':''} · ${t.done?'done today':t.prog}</small></div>`)})}
 function renderJournal(){const w=P.wep||FIST,el=$('jourl'),keys=Object.keys(bestiary);
   let h=`<div class="rec"><div><b>Level ${P.lvl}</b><small>${P.xp}/${xpNeed(P.lvl)} experience · ${Math.round(st.hp)}/${maxHp()} health</small></div></div>
   <div class="rec"><div><b>${w.name}</b><small>${w.dmg} damage · ${w.rng?'ranged':'reach '+w.range} · ${(1/w.cd).toFixed(1)} swings/s${w.fx?' · '+w.fx:''}</small></div></div>
   <div class="rec"><div><b>${P.charm?P.charm.name:'No charm'}</b><small>${P.charm?P.charm.desc:'Stitch one from hides, or find one.'}</small></div></div>
   ${blessed(P.bless?.k)?`<div class="rec"><div><b>Blessing of ${P.bless.n}</b><small>${Math.ceil((P.bless.until-clock)/60)} minutes left</small></div></div>`:''}
   <div class="rec"><div><b>Discoveries</b><small>${keys.length} kinds of creature · ${Object.keys(regions).length} regions · ${stats.ruins} hoards looted · ${stats.bosses} lair keepers slain · ${stats.kills} creatures felled</small></div></div>
+  <h2 style="margin-top:14px">Ways of life</h2>${Object.keys(SKN).map(k=>`<div class="rec"><div><b>${SKN[k][0]} ${skl(k)}</b><small>${SKP[k]} · ${Math.round(skills[k]||0)}/${20*skl(k)**2}</small></div></div>`).join('')}
+  <h2 style="margin-top:14px">Communities</h2>${Object.keys(rep).filter(k=>rep[k]>=1).map(k=>{const[cx,cy]=k.split(',').map(Number),s=settle(cx,cy);return s?`<div class="rec"><div><b>${s.full}</b><small>${CTYPE[s.type].t} · you are ${TIERS[tier(s)]} · standing ${Math.floor(rep[k])}</small></div></div>`:''}).join('')||'<p style="margin:0">No one knows you yet. Work, trade and gifts change that.</p>'}
   <h2 style="margin-top:14px">Bestiary</h2>${keys.length?'':'<p style="margin:0">Nothing recorded yet. Every region has its own creatures.</p>'}`;
   for(const k of keys.slice(-40).reverse()){const sp=species(+k),g=sp.spr||(sp.spr=genMob(sp));
     h+=`<div class="rec"><img src="${g.f[0].toDataURL()}" style="width:${g.w*3}px;height:${g.h*3}px;image-rendering:pixelated;flex:none"><div><b>${sp.name}</b><small>${BEHTXT[sp.beh]}${sp.el?' '+ELEM[sp.el].n+'-touched.':''} Felled: ${bestiary[k]}</small></div></div>`}
@@ -221,26 +213,26 @@ function drawMap(){const c=$('mapc'),g=c.getContext('2d'),N=100,step=56,im=g.cre
   const M=(x,y)=>[Math.round(150+(x-P.x)/step*3),Math.round(150+(y-P.y)/step*3)];
   const sq=(x,y,col,r)=>{const[mx,my]=M(x,y);g.fillStyle='#23302b';g.fillRect(mx-r-1,my-r-1,r*2+2,r*2+2);g.fillStyle=col;g.fillRect(mx-r,my-r,r*2,r*2)};
   for(const v of nearSettles(P.x,P.y,4))sq(v.x,v.y,'#c0935a',3);
-  for(const p of nearPois(P.x,P.y,3))if(p.d<520||opened.has(p.k)||cleared.has(p.k)||shrineDay[p.k])sq(p.x,p.y,p.type==='shrine'?'#7ae0d0':p.type==='lair'?(cleared.has(p.k)?'#777':'#c060e0'):(opened.has(p.k)?'#777':'#e8eef2'),2);
+  for(const p of nearPois(P.x,P.y,3))if(p.d<520||known.has(p.k)||opened.has(p.k)||cleared.has(p.k)||shrineDay[p.k])sq(p.x,p.y,p.type==='shrine'?'#7ae0d0':p.type==='lair'?(cleared.has(p.k)?'#777':'#c060e0'):(opened.has(p.k)?'#777':'#e8eef2'),2);
   const tr=!getDaily().dug&&treasure();if(tr){const[mx,my]=M(tr.x,tr.y);g.fillStyle='#b0402a';for(let i=-4;i<=4;i++){g.fillRect(mx+i-1,my+i-1,3,3);g.fillRect(mx+i-1,my-i-1,3,3)}}
   for(const o of placed)if(o.k==='flag')sq(o.x,o.y,'#d9643a',2);
   sq(home.x,home.y,'#f4ecd8',3);sq(P.x,P.y,'#fff',2);
   const la=(-P.y/LAT*90),lo=P.x/LAT*90;
   $('mapt').textContent=`${curRegion.name} · ${Math.abs(la).toFixed(2)}°${la>=0?'N':'S'}, ${Math.abs(lo).toFixed(2)}°${lo>=0?'E':'W'}. Cream = home, brown = camps, white = ruins, purple = lairs, teal = standing stones, red X = today's treasure. Grey = already cleared.`}
 function modal(id,on){$(id).classList.toggle('on',on);keys={};joy=null;atkHeld=false}
-const PANELS={craft:['bCraft','xCraft',renderRecipes],map:['bMap','xMap',drawMap],jobs:['bJobs','xJobs',renderJobs],jour:['bJour','xJour',renderJournal]};
+const PANELS={craft:['bCraft','xCraft',renderRecipes],map:['bMap','xMap',drawMap],jobs:['bJobs','xJobs',renderJobs],talk:['bTalkX','xTalk',()=>{}],jour:['bJour','xJour',renderJournal]};
 for(const id in PANELS){const[b,x,fn]=PANELS[id];$(b).onclick=()=>{fn();modal(id,true)};$(x).onclick=()=>modal(id,false)}
 $('bRemove').onclick=()=>{let b=-1,bd=28;placed.forEach((o,i)=>{const d=Math.hypot(o.x-P.x,o.y-P.y);if(d<bd){bd=d;b=i}});if(b<0){toast('Nothing of yours close by.');return}
   const o=placed.splice(b,1)[0];if(ITEMS[o.k])inv[o.k]=(inv[o.k]||0)+1;invDirty=true;renderRecipes();toast('Removed.');save()};
 const REALMS=['Australia','New Zealand','United States','Canada','United Kingdom','Ireland','France','Germany','Spain','Italy','Netherlands','Sweden','Norway','Poland','Ukraine','Brazil','Mexico','Argentina','India','Japan','South Korea','Indonesia','Philippines','South Africa','Nigeria','Egypt','Turkey','Everywhere else'];
 const sel=$('realm');for(const r of REALMS){const o=document.createElement('option');o.textContent=r;sel.appendChild(o)}
 let hasSave=false;function pickRealm(){realm=sel.value;hasSave=!!localStorage.getItem('farholm3:'+realm);$('bPlay').textContent=hasSave?'Continue':'Begin';$('bNew').style.display=hasSave?'':'none';if(!started)newWorld()}
-sel.value=localStorage.getItem('farholm3:last')||REALMS[0];sel.onchange=pickRealm;
-function begin(fresh){if(fresh||!load())newWorld();started=true;invDirty=true;curRegion=region(P.x,P.y);regions[curRegion.k]=1;modal('title',false);toast(hasSave&&!fresh?'Welcome back to '+realm+'.':'Gather branches and make a club. Night is dangerous.')}
+$('pname').value=localStorage.getItem('farholm:name')||'';sel.value=localStorage.getItem('farholm3:last')||REALMS[0];sel.onchange=pickRealm;
+function begin(fresh){pname=($('pname').value||'Wanderer').trim().slice(0,14);localStorage.setItem('farholm:name',pname);if(fresh||!load())newWorld();started=true;invDirty=true;curRegion=region(P.x,P.y);regions[curRegion.k]=1;modal('title',false);toast(hasSave&&!fresh?'Welcome back, '+pname+'.':'Talk to the people here. Fish, build, trade, hunt: live how you like.')}
 $('bPlay').onclick=()=>begin(false);$('bNew').onclick=()=>{if(confirm('Start over in this realm? Your progress here will be lost.'))begin(true)};
 
 /* ---------- input ---------- */
-addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='Space')e.preventDefault();
+addEventListener('keydown',e=>{if(!started)return;keys[e.code]=true;if(e.code==='Space'&&!document.querySelector('.modal.on'))e.preventDefault();
   if(!started||document.querySelector('.modal.on')){if(e.code==='Escape')for(const id in PANELS)modal(id,false);return}
   if(e.code==='KeyE')doAct(0);else if(e.code==='KeyQ')doAct(1);else if(e.code==='KeyC')$('bCraft').onclick();else if(e.code==='KeyM')$('bMap').onclick();else if(e.code==='KeyJ')$('bJobs').onclick();else if(e.code==='KeyB')$('bJour').onclick()});
 addEventListener('keyup',e=>keys[e.code]=false);
