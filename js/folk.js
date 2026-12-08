@@ -36,8 +36,9 @@ const tier=s=>{const r=rep[s.k]||0;return r>=70?3:r>=30?2:r>=10?1:0};
 function addRep(s,n){const a=tier(s);rep[s.k]=(rep[s.k]||0)+n;if(tier(s)>a)toast('In '+s.full+' you are now '+TIERS[tier(s)]+'.')}
 
 function ensureFolk(s){const C=CTYPE[s.type],want=Math.min(9,2+Math.floor(s.n/3));
-  while(s.folk.length<want){const i=s.folk.length,role=i?C.roles[(i-1)%C.roles.length]:'elder';
-    s.folk.push({i,s,role,name:nameOf(s.cx,s.cy,330+i*5),x:s.x+10+i*6,y:s.y+14,tx:s.x,ty:s.y+14,w:Math.random()*2+.1,walk:0,fx:0,fy:1,st:0,say:'',act:'',swing:0,cd:0,mode:'',in:false,hold:0,
+  const era=Math.floor(age/9);
+  while(s.folk.length<want){const i=s.folk.length,role=i?C.roles[(i-1+(h2(s.cx+i,s.cy,360+era)<.25?era:0))%C.roles.length]:'elder',moved=i&&h2(s.cx+i,s.cy,370+era)<.15?era*7:0;
+    s.folk.push({tr:TRK[h2(s.cx+i,s.cy,380+moved)*TRK.length|0],like:LIKES[h2(s.cx+i,s.cy,381+moved)*LIKES.length|0],pal:(i+1+(h2(s.cx,s.cy+i,382)*3|0))%want,i,s,role,name:nameOf(s.cx,s.cy,330+i*5+moved),x:s.x+10+i*6,y:s.y+14,tx:s.x,ty:s.y+14,w:Math.random()*2+.1,walk:0,fx:0,fy:1,st:0,say:'',act:'',swing:0,cd:0,mode:'',in:false,hold:0,
       coat:`hsl(${(((s.hue+h2(s.cx,s.cy,340+i)*40-20)|0)+360)%360},45%,${45+(i%3)*6}%)`,hat:ROLE[role].hat})}}
 function retarget(f){const s=f.s,o=s.objs,R=(a,b)=>a+Math.random()*(b-a),ring=(r0,r1)=>{const a=Math.random()*TAU,r=R(r0,r1);return[s.x+Math.cos(a)*r,s.y+Math.sin(a)*r*.7]};
   f.act='';f.goIn=false;let p,q;
@@ -60,8 +61,8 @@ function retarget(f){const s=f.s,o=s.objs,R=(a,b)=>a+Math.random()*(b-a),ring=(r
 function chatter(f){if(f.st>0||Math.random()>.3||Math.hypot(f.x-P.x,f.y-P.y)>110)return;const t=f.s?tier(f.s):0;
   f.say=bloodMoon()&&dkNow>.5?'That moon… stay close.':rain>.3&&Math.random()<.5?'This weather…':f.mode==='night'?'Good night.':f.mode==='eve'&&Math.random()<.5?'Come, sit by the fire.':
     t>=2&&Math.random()<.4?'Good to see you, '+pname+'.':ROLE[f.role].l[Math.random()*2|0];f.st=3.2}
-function updFolk(dt){const mode=dkNow>.62?'night':dkNow>.25?'eve':'day';
-  for(const s of nearSettles(P.x,P.y,1)){if(s.d>640)continue;settleObjs(s);if(!s.objs.length)continue;
+function updFolk(dt){const mode0=dkNow>.62?'night':dkNow>.25?'eve':'day';
+  for(const s of nearSettles(P.x,P.y,1)){if(s.d>640)continue;settleObjs(s);if(!s.objs.length)continue;const mode=mode0==='day'&&eventFor(s).k==='festival'?'eve':mode0;
     let threat=null;for(const m of mobs)if(!m.hidden&&m.sp.beh!=='skittish'&&Math.hypot(m.x-s.x,m.y-s.y)<190){threat=m;break}
     for(const f of s.folk){if(f.st>0)f.st-=dt;f.swing=Math.max(0,f.swing-dt);f.cd-=dt;
       if(f.mode!==mode){f.mode=mode;if(mode!=='night')f.in=false;retarget(f);f.w=0}
@@ -109,18 +110,30 @@ function taskFor(s,i){const f=s.folk[i],D=today()%100000,r=rng(hi(s.cx*9+i,s.cy*
   }
   if(!t){const q=4+(r()*4|0);t={id,txt:`Fell ${q} creatures today`,prog:`${Math.min(q,d.kills||0)}/${q}`,ok:(d.kills||0)>=q,pay:q*3,rep:4,label:'Report'}}
   t.done=!t.perm&&d.jobs.includes(t.id);return t}
-function price(item,s,buy){const C=s?CTYPE[s.type]:null,t=s?tier(s):0,tl=skl('trade')-1;let m=1;if(C){if(C.sells.includes(item))m=.7;if(C.wants.includes(item))m=1.8}
-  return buy?Math.max(1,Math.ceil(BASE[item]*LOT(item)*1.6*m*(1-t*.07-Math.min(.2,tl*.02)))):Math.max(1,Math.round(BASE[item]*LOT(item)*.6*m*(1+t*.07+tl*.02)))}
-function greet(f){const s=f.s,t=tier(s),hr=(6+phase()*24)%24,who=t>=2?pname:t?'traveller':'stranger';
-  let g=(hr<11?'Morning':hr<17?'Good day':hr<21?'Evening':'Late to be out')+', '+who+'. ';
-  if(title()!=='Wanderer'&&Math.random()<.35)g+='They say you are quite the '+title().toLowerCase()+'.';else g+=Math.random()<.5?CTYPE[s.type].line:ROLE[f.role].l[Math.random()*2|0];return g}
+function price(item,s,buy){const C=s?CTYPE[s.type]:null,t=s?tier(s):0,tl=skl('trade')-1;let m=1;if(C){if(C.sells.includes(item))m=.7;if(C.wants.includes(item))m=1.8;const ev=eventFor(s);if(ev.it===item)m*=ev.k==='shortage'?2.4:.5}
+  return buy?Math.max(1,Math.ceil(BASE[item]*LOT(item)*1.6*m*(1-t*.07-Math.min(.2,tl*.02)))):Math.max(1,Math.round(BASE[item]*LOT(item)*.6*m*(1+t*.07+tl*.02+mod('sell'))))}
+const TRAITS={cheerful:['Ha! ',''],gruff:['Hm. ',''],curious:['Oh? ',' Tell me of the road sometime.'],shy:['Um… ',''],boastful:['',' Nobody does it better than me.'],superstitious:['',' Touch wood.'],dreamy:['Mm… ',' I dreamt of the sea again.'],practical:['',' Now, back to work.'],weary:['*sigh* ',''],kind:['',' Have you eaten?']},TRK=Object.keys(TRAITS);
+const LIKES=['berry','fish','steak','flowerbed','rawfish','meat','hide','bone','wood','stone'];
+const GOSSIP=['burnt the stew again','snores through the wall','owes me three coins','swears there is a light in the old stones','caught a fish as long as an arm','has been talking to the standing stone','sings while working','lost a boot in the mud','is building something in secret','has not slept since the red moon','keeps a strange pet','wants to see the world'];
+const SLINE=['Everything is growing. Good season to plant.','Hot days. The water runs low.','The leaves are turning. Stock up.','Winter. Keep your fire fed.'];
+const fkey=f=>f.s.k+':'+f.name;
+function greet(f){const s=f.s,t=tier(s),fr=friends[fkey(f)]||0,hr=(6+phase()*24)%24,who=fr>=4||t>=2?pname:t?'traveller':'stranger',T=TRAITS[f.tr],ev=eventFor(s),o=s.folk[f.pal]||f,pool=[CTYPE[s.type].line,ROLE[f.role].l[0],ROLE[f.role].l[1],SLINE[season]];
+  if(ev.k!=='quiet')pool.push(ev.txt,ev.txt);
+  if(o!==f){pool.push(o.name+' '+GOSSIP[Math.random()*GOSSIP.length|0]+'.');pool.push('Have you met '+o.name+'? Our '+ROLE[o.role].t.toLowerCase()+'.')}
+  pool.push('Mind the '+regionSpecies(s.x+300,s.y,terrain(s.x,s.y),Math.random()*3|0).name.toLowerCase()+'s out past the fields.');
+  const os=nearSettles(s.x,s.y,2).find(z=>z!==s);if(os&&o!==f)pool.push(o.name+' talks of leaving for '+os.full+'.');
+  if(stats.bosses)pool.push('They talk about you. The one who ends lair keepers.');
+  const wn=Object.values(wonders);if(wn.length)pool.push('You have truly seen '+wn[Math.random()*wn.length|0]+'?');
+  if(title()!=='Wanderer')pool.push('They say you are quite the '+title().toLowerCase()+'.');
+  if(fr>=8)pool.push('I am glad you came to this place, '+pname+'.');
+  return T[0]+(hr<11?'Morning':hr<17?'Good day':hr<21?'Evening':'Late to be out')+', '+who+'. '+pool[Math.random()*pool.length|0]+T[1]}
 function rumour(s){const p=nearPois(s.x,s.y,2).find(z=>!known.has(z.k));
   if(p){known.add(p.k);return(p.type==='ruin'?'Old walls stand ':p.type==='lair'?'Something foul dens ':'A standing stone hums ')+dirTxt(p.x,p.y)+' of where you stand. We call it '+p.name+'. I have marked your map.'}
   const o=nearSettles(s.x,s.y,2).find(z=>z!==s);if(o)return o.full+' lies '+dirTxt(o.x,o.y)+'. A '+CTYPE[o.type].t+'. They pay well for '+CTYPE[o.type].wants.map(i=>ITEMS[i][0].toLowerCase()).join(' and ')+'.';
   return'Nothing I have not told you already.'}
 function openTalk(f){talkF=f;f.hold=10;f.walk=0;renderTalk();modal('talk',true)}
 function renderTalk(msg,tab){const f=talkF,s=f.s,el=$('talkl'),d=getDaily();el.innerHTML='';
-  const add=(html,label,can,fn)=>{const r=document.createElement('div');r.className='rec';r.innerHTML=html;if(label){const b=document.createElement('button');b.textContent=label;b.disabled=!can;b.onclick=fn;r.appendChild(b)}el.appendChild(r)};
+  const add=(html,label,can,fn,img)=>{const r=document.createElement('div');r.className='rec';r.innerHTML=(img?`<img src="${img}" style="width:33px;height:33px;image-rendering:pixelated;flex:none">`:'')+html;if(label){const b=document.createElement('button');b.textContent=label;b.disabled=!can;b.onclick=fn;r.appendChild(b)}el.appendChild(r)};
   $('talkh').textContent=s?f.name+' · '+ROLE[f.role].t:f.name;
   if(tab==='trade'){tradeRows(add,s,f);add('<div></div>','Back',true,()=>renderTalk());return}
   if(!s){add(`<div><b>“${msg||['Long road, good company.','The roads are busier every week.','Watch the ruins after dark.'][Math.random()*3|0]}”</b><small>On the road to ${f.to.full}, a ${CTYPE[f.to.type].t}.</small></div>`);
@@ -129,9 +142,11 @@ function renderTalk(msg,tab){const f=talkF,s=f.s,el=$('talkl'),d=getDaily();el.i
   add(`<div><b>“${msg||greet(f)}”</b><small>${s.full}, a ${C.t} of ${s.folk.length}. You are ${TIERS[tier(s)]} here.</small></div>`);
   for(const p of parcels.filter(p=>p.to===s.k))add(`<div><b>Parcel from ${p.from}</b><small>Pays ${p.pay} coins</small></div>`,'Deliver',true,()=>{parcels.splice(parcels.indexOf(p),1);give('coin',p.pay);addRep(s,5);sk('trade',8);save();renderTalk('From '+p.from+'! We have waited on this. Thank you.')});
   const t=taskFor(s,f.i);
-  add(`<div><b>Work: ${t.txt}</b><small>${t.pay?'Pays '+t.pay+' coins · ':''}${t.done?'done for today':t.prog}</small></div>`,t.done?'Done':t.label,!t.done&&t.ok,()=>{if(t.fin)t.fin();if(!t.perm)d.jobs.push(t.id);if(t.pay)give('coin',t.pay);addRep(s,t.rep);sk('trade',3);invDirty=true;save();renderTalk(t.label==='Take parcel'?'Careful with it. They will pay you there.':'That is a real help. Thank you, '+pname+'.')});
-  const gid='g'+s.k+':'+f.i,gi=['steak','fish','flowerbed','berry'].find(i=>(inv[i]||0)>=(i==='berry'?3:1));
-  add(`<div><b>Give a gift</b><small>${d.jobs.includes(gid)?'Already given today.':gi?'Offer '+(gi==='berry'?'3 berries':'1 '+ITEMS[gi][0].toLowerCase())+'.':'Food or flowers are always welcome.'}</small></div>`,'Give',!!gi&&!d.jobs.includes(gid),()=>{inv[gi]-=gi==='berry'?3:1;d.jobs.push(gid);addRep(s,2);invDirty=true;renderTalk('For me? You are kind. I will remember it.')});
+  add(`<div><b>Work: ${t.txt}</b><small>${t.pay?'Pays '+t.pay+' coins · ':''}${t.done?'done for today':t.prog}</small></div>`,t.done?'Done':t.label,!t.done&&t.ok,()=>{if(t.fin)t.fin();if(!t.perm)d.jobs.push(t.id);if(t.pay)give('coin',t.pay);addRep(s,t.rep);friends[fkey(f)]=(friends[fkey(f)]||0)+2;sk('trade',3);invDirty=true;save();renderTalk(t.label==='Take parcel'?'Careful with it. They will pay you there.':'That is a real help. Thank you, '+pname+'.')});
+  const fk=fkey(f),fr=friends[fk]||0,gid='g'+fk,need=i=>LOT(i),gi=(inv[f.like]||0)>=need(f.like)?f.like:['steak','fish','flowerbed','berry'].find(i=>(inv[i]||0)>=need(i)),fest=eventFor(s).k==='festival';
+  add(`<div><b>Give a gift</b><small>${fr>=1?'Loves '+ITEMS[f.like][0].toLowerCase()+'. ':''}${d.jobs.includes(gid)?'Already given today.':gi?'Offer '+need(gi)+' '+ITEMS[gi][0].toLowerCase()+'.':'Food or flowers are always welcome.'}</small></div>`,'Give',!!gi&&!d.jobs.includes(gid),()=>{const lv=gi===f.like;inv[gi]-=need(gi);d.jobs.push(gid);addRep(s,(lv?5:2)*(fest?2:1));friends[fk]=fr+(lv?3:1);invDirty=true;save();renderTalk(lv?'How did you know? I treasure these.':'For me? You are kind. I will remember it.')});
+  add(`<div><b>${fr>=12?'Close friend':fr>=4?'Friend':'Acquaintance'}</b><small>${cap(f.tr)}. ${fr>=12&&!keeps[fk]?'Has something for you.':'Work and gifts bring you closer.'}</small></div>`,fr>=12&&!keeps[fk]?'Accept':null,true,()=>{keeps[fk]=1;gainRelic(hi(s.cx+f.i,s.cy,1500),lvlAt(s.x,s.y)+2,'A keepsake from '+f.name);save();renderTalk('It was my mother\'s. It should travel.')});
+  add('<div><b>News</b><small>'+[0,1,2,3].map(j=>(j?j+' day'+(j>1?'s':'')+' ago: ':'Today: ')+eventFor(s,Math.floor(age)-j).txt).join('<br>')+'</small></div>');
   add('<div><b>Ask around</b><small>News, places, who pays for what.</small></div>','Ask',true,()=>renderTalk(rumour(s)));
   add(`<div><b>Trade</b><small>They sell ${C.sells.map(i=>ITEMS[i][0].toLowerCase()).join(', ')}. They pay well for ${C.wants.map(i=>ITEMS[i][0].toLowerCase()).join(', ')}.</small></div>`,'Trade',true,()=>renderTalk(0,'trade'))}
 function tradeRows(add,s,f){const d=getDaily(),D=today()%100000,coins=()=>inv.coin||0,again=()=>{invDirty=true;renderTalk(0,'trade')};
@@ -141,6 +156,8 @@ function tradeRows(add,s,f){const d=getDaily(),D=today()%100000,coins=()=>inv.co
   if(s){const L=lvlAt(s.x,s.y)+1;
     if(s.folk.some(z=>z.role==='smith'))for(let j=0;j<2;j++){const w=genWeapon(hi(s.cx+D,s.cy,900+j),L),c=Math.round(14*1.45**w.tier),wid='w'+s.k+j;if(d.jobs.includes(wid))continue;
       add(`<div><b>${w.name}</b><small>${w.dmg} damage · ${w.rng?'ranged':'reach '+w.range} · ${c} coins</small></div>`,'Buy',coins()>=c,()=>{inv.coin-=c;d.jobs.push(wid);equip(w);sk('trade',2);again()})}
+    if(eventFor(s).k==='visitor'&&!d.jobs.includes('v'+s.k)){const rl=genRelic(hi(s.cx-D,s.cy,920),L+1),c=45+L*15;add(`<div><b>${rl.name}</b><small>${rl.boons.map(boonTxt).join(' · ')} · ${c} coins · from the relic-seller</small></div>`,'Buy',coins()>=c,()=>{inv.coin-=c;d.jobs.push('v'+s.k);gainRelic(rl.seed,L+1,'Bought');again()},relicIcon(rl))}
+    if(P.wep&&s.folk.some(z=>z.role==='smith')){const c=12*((P.wep.lvl||0)+1);add(`<div><b>Temper ${wepName(P.wep)}</b><small>Choose one of three new properties · ${c} coins</small></div>`,'Temper',coins()>=c,()=>{modal('talk',false);temper(()=>inv.coin-=c)})}
     if(s.type==='caravan'||s.type==='market'){const ch=genCharm(hi(s.cx+D,s.cy,910),L),c=30+ch.t*25,cid='ch'+s.k;
       if(!d.jobs.includes(cid))add(`<div><b>${ch.name}</b><small>${ch.desc} · ${c} coins</small></div>`,'Buy',coins()>=c,()=>{inv.coin-=c;d.jobs.push(cid);equip(ch);sk('trade',2);again()})}}
   for(const id in BASE){const n=LOT(id);if((inv[id]||0)<n)continue;const c=price(id,s,false),want=s&&CTYPE[s.type].wants.includes(id);

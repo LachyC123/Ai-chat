@@ -29,7 +29,7 @@ const SHP=[
  (x,y)=>Math.max(el2(x,y,0,.5,.32,.45),x>.2&&y>.22+x*.1&&y<.8-x*.55?1:0),
  (x,y)=>Math.max(el2(x,y,0,.17,.38,.17),y>.24&&y<.74&&x<.94?1:0,y>=.74&&x>.28&&x<.8?1:0)];
 const EYEY=[.5,.2,.45,.3,.3,.1,.4,.16];
-function genMob(s){const r=rng(s.seed^0x9e3779),hw=s.hw,h=s.hh,W=hw*2,PAD=4,H=h+PAD,g=[],f=SHP[s.shape];
+function genMob(s,stone){const r=rng(s.seed^0x9e3779),hw=s.hw,h=s.hh,W=hw*2,PAD=4,H=h+PAD,g=[],f=SHP[s.shape];
   for(let y=0;y<H;y++)g.push(new Uint8Array(W));
   for(let y=0;y<h;y++)for(let x=0;x<hw;x++){const xn=(x+.5)/hw,yn=(y+.5)/h,p=f(xn,yn,x,y);
     if(p>=1||r()<p){let v=1;if(yn>.72)v=2;if(s.pat===0&&xn<.5&&yn>.4&&yn<.85)v=3;else if(s.pat===1&&y%3===0)v=2;else if(s.pat===2&&r()<.16)v=2;
@@ -45,7 +45,7 @@ function genMob(s){const r=rng(s.seed^0x9e3779),hw=s.hw,h=s.hh,W=hw*2,PAD=4,H=h+
   if(s.horn===1&&t1>1){pair(1,t1-1,6);pair(1,t1-2,6)}
   else if(s.horn===2&&t1>2){pair(1,t1-1,6);pair(2,t1-2,6);pair(3,t1-3,6)}
   else if(s.horn===3)for(let x=0;x<W;x+=2){const t=top(x);if(t>0)put(x,t-1,6)}
-  const E=ELEM[s.el],pal=[0,`hsl(${s.hue},${s.sat}%,${s.lit}%)`,`hsl(${s.hue},${s.sat}%,${s.lit-13}%)`,`hsl(${s.hue},${Math.max(0,s.sat-6)}%,${s.lit+15}%)`,E.c||'#fff','#111','#efe8d8'];
+  const E=ELEM[s.el],pal=[0,`hsl(${s.hue},${s.sat}%,${s.lit}%)`,`hsl(${s.hue},${s.sat}%,${s.lit-13}%)`,`hsl(${s.hue},${Math.max(0,s.sat-6)}%,${s.lit+15}%)`,E.c||'#fff','#111','#efe8d8'];if(stone){pal[1]='#8c887f';pal[2]='#6f6b63';pal[3]='#b3aea3';pal[4]='#55524c';pal[5]='#55524c';pal[6]='#b3aea3'}
   const mk=(bob,white)=>{const c=document.createElement('canvas');c.width=W+2;c.height=H+3;const q=c.getContext('2d');
     for(let y=0;y<H;y++)for(let x=0;x<W;x++){const v=g[y][x];if(!v)continue;q.fillStyle=white?'#fff':pal[v];q.fillRect(x+1,y+1+(bob&&y<PAD+h*.7?1:0),1,1)}
     return crisp(c,!white)};
@@ -66,7 +66,7 @@ function genCharm(sd,L){const r=rng(sd),i=r()*CFX.length|0,t=clamp(Math.floor(L/
 const FIST={name:'Bare hands',dmg:2.5,range:16,cd:.4,fx:''};
 const cv=(fx)=>P.charm&&P.charm.fx===fx?P.charm.t+1:0;
 const blessed=k=>P.bless&&P.bless.k===k&&P.bless.until>clock;
-function maxHp(){return 100+(P.lvl-1)*8+cv('vigor')*12}
+function maxHp(){return 100+(P.lvl-1)*8+cv('vigor')*12+mod('hp')}
 function lvlAt(x,y){return Math.floor(Math.hypot(x-origin.x,y-origin.y)/1300)+Math.floor(P.lvl/4)}
 
 /* ---------- creatures ---------- */
@@ -85,8 +85,8 @@ function spawner(dt){spT-=dt;if(spT>0)return;spT=1.1;const night=dkNow>.5,bm=blo
   const a=Math.random()*TAU,d=Math.max(bw,bh)/2+50+Math.random()*70,x=P.x+Math.cos(a)*d,y=P.y+Math.sin(a)*d,ty=terrain(x,y);
   if(ty<2||Math.hypot(x-home.x,y-home.y)<170)return;
   for(const f of fires)if(Math.hypot(x-f.x,y-f.y)<130)return;
-  const sv=nearSettles(x,y,1)[0];if(sv&&sv.d<200)return;
-  const sp=regionSpecies(x,y,ty,night&&Math.random()<.4?3:Math.random()*3|0);if(sp.el===6&&!night)return;
+  const sv=nearSettles(x,y,1)[0];if(sv&&sv.d<200&&!(night&&eventFor(sv).k==='raid'&&sv.d>90))return;
+  const sp=Math.random()<.15?species(hi(Math.floor(x/1600)*31+ty,Math.floor(y/1600),760+Math.floor(age/5))):regionSpecies(x,y,ty,night&&Math.random()<.4?3:Math.random()*3|0);if(sp.el===6&&!night)return;
   const L=lvlAt(x,y)+(bm?1:0),n=sp.beh==='swarm'?4:1;
   for(let i=0;i<n;i++)spawnMob(sp,x+i*9,y+(i%2)*9,L,Math.random()<(bm?.16:.06)?{elite:1}:null)}
 function wallAt(x,y){for(const o of placed)if(o.k==='wall'&&Math.abs(o.x-x)<9&&Math.abs(o.y-y)<9)return true;return false}
@@ -128,25 +128,25 @@ function updateMobs(dt){
   if(slash){slash.t-=dt;if(slash.t<=0)slash=null}}
 function hurtPlayer(d,el,m){if(P.iv>0||!alive)return;d=Math.max(1,Math.round(d));st.hp-=d;P.iv=.6;shake=.25;fx.push({x:P.x,y:P.y-22,t:0,txt:'-'+d,col:'#ff6a5a'});
   if(el===1)P.burn=3;else if(el===2){st.heat=Math.max(0,st.heat-14);P.slow=2}else if(el===3)P.poison=5;
-  const th=cv('thorns');if(th&&m)hitMob(m,th*3,FIST,0,0);
+  const th=cv('thorns')*3+mod('thorn');if(th&&m)hitMob(m,th,FIST,0,0);
   if(m&&m.mods.includes('Vampiric'))m.hp=Math.min(m.mhp,m.hp+d*2)}
-function pdmg(w){return(1+(skl('hunt')-1)*.03)*w.dmg*(1+(P.lvl-1)*.07)*(1+cv('might')*.1)*(blessed('might')?1.4:1)}
-function attack(){if(!alive||P.acd>0||fish||!started)return;const w=P.wep||FIST;P.acd=w.cd;P.atk=.2;
+function pdmg(w){return(1+mod('dmg'))*(1+(skl('hunt')-1)*.03)*w.dmg*(1+(P.lvl-1)*.07)*(1+cv('might')*.1)*(blessed('might')?1.4:1)}
+function attack(){if(!alive||P.acd>0||fish||!started)return;const w=P.wep||FIST;P.acd=w.cd/(1+mod('haste'));P.atk=.2;
   let tg=null,bd=w.rng?175:w.range+16;for(const m of mobs){const d=Math.hypot(m.x-P.x,m.y-P.y)-m.rad;if(d<bd&&!m.hidden){bd=d;tg=m}}
   if(tg){const d=Math.hypot(tg.x-P.x,tg.y-P.y)||1;P.fx=(tg.x-P.x)/d;P.fy=(tg.y-P.y)/d}
   if(w.rng)proj.push({x:P.x,y:P.y-9,vx:P.fx*200,vy:P.fy*200,t:.9,dmg:pdmg(w),pl:1,w,c:'#f4ecd8'});
   else{slash={t:.14,fx:P.fx,fy:P.fy,r:w.range};
     for(const m of mobs.slice()){const dx=m.x-P.x,dy=m.y-P.y,d=Math.hypot(dx,dy)||1;if(!m.hidden&&d<w.range+m.rad&&(d<m.rad+10||(dx*P.fx+dy*P.fy)/d>.2))hitMob(m,pdmg(w),w,dx/d,dy/d)}}}
-function hitMob(m,d,w,kx,ky){if(m.mods.includes('Armoured'))d*=.6;const crit=Math.random()<(w.fx==='keen'?.3:.06);if(crit)d*=2;d=Math.max(1,Math.round(d));
+function hitMob(m,d,w,kx,ky){if(m.mods.includes('Armoured'))d*=.6;const crit=Math.random()<(w.fx==='keen'?.3:.06)+mod('crit');if(mod('leech'))st.hp=Math.min(maxHp(),st.hp+d*mod('leech'));if(crit)d*=2;d=Math.max(1,Math.round(d));
   m.hp-=d;m.fl=.12;m.aggro=true;const kl=Math.hypot(kx,ky)||1,kk=(w.fx==='heavy'?190:90)/m.scale;m.kx=kx/kl*kk;m.ky=ky/kl*kk;
   fx.push({x:m.x,y:m.y-m.sp.hh*m.scale-4,t:0,txt:(crit?'!':'')+d,col:crit?'#ffe58a':'#fff'});
   if(w.fx==='ember')m.burn=3;if(w.fx==='frost')m.slow=2.5;if(w.fx==='thirst')st.hp=Math.min(maxHp(),st.hp+d*.15);
   if(w.fx==='storm'&&Math.random()<.35)for(const o of mobs)if(o!==m&&Math.hypot(o.x-m.x,o.y-m.y)<60){o.hp-=d*.5;o.fl=.12;if(o.hp<=0)setTimeout(()=>mobs.includes(o)&&killMob(o))}
   if(m.hp<=0)killMob(m)}
-function dropLoot(x,y,L){const sd=(Math.random()*2e9)|0;loot.push({x:x+(Math.random()-.5)*14,y:y+(Math.random()-.5)*8,it:Math.random()<.65?genWeapon(sd,L):genCharm(sd,L)});if(loot.length>14)loot.shift()}
+function dropLoot(x,y,L){const sd=(Math.random()*2e9)|0;const q=Math.random();loot.push({x:x+(Math.random()-.5)*14,y:y+(Math.random()-.5)*8,it:q<.5?genWeapon(sd,L):q<.75?genCharm(sd,L):genRelic(sd,L)});if(loot.length>14)loot.shift()}
 function killMob(m){const i=mobs.indexOf(m);if(i<0)return;mobs.splice(i,1);const sp=m.sp,elite=m.mods.length>0;
   puff(m.x,m.y-sp.hh*.5,`hsl(${sp.hue},${sp.sat}%,${sp.lit}%)`,m.boss?26:10);
-  const lk=(1+cv('luck')*.12)*(blessed('luck')?2:1);
+  const lk=(1+cv('luck')*.12+mod('luck'))*(blessed('luck')?2:1);
   if(sp.shape!==0&&sp.shape!==3&&Math.random()<.55*lk)give('meat',1,m.x,m.y);
   if(Math.random()<.35*lk)give('bone',1,m.x,m.y-6);
   if([1,2,6,7].includes(sp.shape)&&Math.random()<.4*lk)give('hide',1,m.x,m.y-12);
@@ -157,8 +157,8 @@ function killMob(m){const i=mobs.indexOf(m);if(i<0)return;mobs.splice(i,1);const
   bestiary[sp.seed]=(bestiary[sp.seed]||0)+1;if(bestiary[sp.seed]===1)toast('New creature recorded: '+sp.name);
   sk('hunt',2+m.L);{const ns=nearSettles(m.x,m.y,1)[0];if(ns&&ns.d<340&&sp.beh!=='skittish')addRep(ns,.5)}
   stats.kills++;getDaily().kills=(daily.kills||0)+1;
-  P.xp+=Math.round((4+m.L*3)*(m.boss?6:elite?2.5:1));
-  while(P.xp>=xpNeed(P.lvl)){P.xp-=xpNeed(P.lvl);P.lvl++;st.hp=maxHp();toast('Level '+P.lvl+'! You feel stronger.')}
+  P.xp+=Math.round((4+m.L*3)*(m.boss?6:elite?2.5:1)*(1+mod('xp')));
+  while(P.xp>=xpNeed(P.lvl)){P.xp-=xpNeed(P.lvl);P.lvl++;P.picks++;st.hp=maxHp();toast('Level '+P.lvl+'! Choose a boon.')}
   save()}
 const xpNeed=l=>Math.round(25*l**1.5);
 function poiTick(){for(const p of nearPois(P.x,P.y,1)){if(p.d>190||p.woke)continue;p.woke=true;const L=lvlAt(p.x,p.y),ty=terrain(p.x,p.y);

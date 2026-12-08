@@ -3,8 +3,8 @@
 const screen=$('game'),X=screen.getContext('2d'),buf=document.createElement('canvas'),B=buf.getContext('2d');
 let ctx=B,DPR=1,cw=0,ch=0,Z=3,bw=0,bh=0,camx=0,camy=0;
 const sprC=new Map();
-function sprite(key,fn,ol){let s=sprC.get(key);if(s)return s;s=document.createElement('canvas');s.width=s.height=64;
-  const old=ctx;ctx=s.getContext('2d',{willReadFrequently:true});ctx.translate(32,50);fn();ctx=old;crisp(s,ol);
+function sprite(key,fn,ol,tm){let s=sprC.get(key);if(s)return s;s=document.createElement('canvas');s.width=s.height=64;
+  const old=ctx;ctx=s.getContext('2d',{willReadFrequently:true});ctx.translate(32,50);fn();ctx=old;crisp(s,ol,tm);
   if(sprC.size>3000)sprC.clear();sprC.set(key,s);return s}
 function ell(x,y,rx,ry,c){ctx.fillStyle=c;ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,TAU);ctx.fill()}
 function tri(x,y,w,h,c){ctx.fillStyle=c;ctx.beginPath();ctx.moveTo(x-w,y);ctx.lineTo(x,y-h);ctx.lineTo(x+w,y);ctx.fill()}
@@ -110,13 +110,15 @@ function drawObj(o,tm){
   if(k==='wave'){const a=Math.sin(tm*1.6+o.h*20);if(a>.2){B.fillStyle=a>.7?'#cfe6ee':'#8fbfd4';B.fillRect(x-3,y,3,1);B.fillRect(x,y-1,3,1);B.fillRect(x+3,y,2,1)}return}
   if(k==='mob')return drawMob(o.m,tm);
   if(k==='loot'){const it=o.it,bob=Math.round(Math.sin(tm*4+o.x)*1.5);B.globalAlpha=.22;B.fillStyle='#000';pxEll(x,y+1,4,1);B.globalAlpha=1;
-    B.fillStyle='#1d2a26';B.fillRect(x-3,y-9+bob,7,7);B.fillStyle=it.charm?['#b9b4aa','#7ae0d0','#e8c14a','#f08ad0'][it.t]:['#b98a52','#9a968c','#efe8d8','#d99a4a','#c9c4ba','#e8eef2','#5a4a7a','#c8e8ff','#ffe58a'][Math.min(8,it.tier)];
-    if(it.charm){B.fillRect(x-1,y-8+bob,3,5);B.fillRect(x-2,y-7+bob,5,3)}else for(let i=0;i<5;i++)B.fillRect(x-2+i,y-4-i+bob,1,1),B.fillRect(x-1+i,y-4-i+bob,1,1);
+    B.fillStyle='#1d2a26';B.fillRect(x-3,y-9+bob,7,7);B.fillStyle=it.t==='relic'?`hsl(${it.hue},70%,62%)`:it.charm?['#b9b4aa','#7ae0d0','#e8c14a','#f08ad0'][it.t]:['#b98a52','#9a968c','#efe8d8','#d99a4a','#c9c4ba','#e8eef2','#5a4a7a','#c8e8ff','#ffe58a'][Math.min(8,it.tier)];
+    if(it.charm||it.t==='relic'){B.fillRect(x-1,y-8+bob,3,5);B.fillRect(x-2,y-7+bob,5,3)}else for(let i=0;i<5;i++)B.fillRect(x-2+i,y-4-i+bob,1,1),B.fillRect(x-1+i,y-4-i+bob,1,1);
     if(Math.floor(tm*3+o.x)%3===0){B.fillStyle='#fff';B.fillRect(x+3,y-10+bob,1,1)}return}
+  if(k==='herb'||k==='wonder'){const s=k==='herb'?sprite('H'+o.hd.seed,()=>drawHerb(o.hd),true):sprite('W'+o.poi.k,()=>drawWonder(wonderDef(o.poi)),true);
+    B.globalAlpha=.22;B.fillStyle='#000';pxEll(x,y+1,k==='herb'?3:16,k==='herb'?1:5);B.globalAlpha=1;B.drawImage(s,x-32,y-50);return}
   const an=ANIM[k],hq=(o.h||0)*4|0,sq=Math.round(((o.s||1)-.85)/.15);let f=0,ft=0;
   if(an){f=Math.floor(tm*an[1]+(o.h||0)*an[0])%an[0];ft=k==='fire'?f*.13:f/an[0]*TAU/(k==='xmark'?3:k==='shrine'?1:1.3)}
   const rdy=k==='plot'&&clock-o.t>REGROW,lit=k==='house'&&dkNow>.4,open=k==='chest'&&(opened.has(o.poi.k)),fl=(o.bare?1:0)+(rdy?2:0)+(lit?4:0)+(open?8:0);
-  const s=sprite(k+'|'+hq+sq+f+fl,()=>shape(k,{h:(hq+.5)/4,s:.85+sq*.15,bare:o.bare,rdy,lit,open},ft),!NOOUT[k]);
+  const tk=o.ti!==undefined?o.ti+'s'+season:'',s=sprite(k+'|'+hq+sq+f+fl+tk,()=>shape(k,{h:(hq+.5)/4,s:.85+sq*.15,bare:o.bare,rdy,lit,open},ft),!NOOUT[k],tk?tintMul(o.ti,k):null);
   const w=SHW[k];if(w){B.globalAlpha=.22;B.fillStyle='#000';pxEll(x,y+1,Math.round(w*(TREES[k]?o.s:1)),Math.max(1,Math.round(w*.38)));B.globalAlpha=1}
   B.drawImage(s,x-32+(hit.t>0&&hit.key===o.key?(Math.floor(tm*30)%2?1:-1):0),y-50)}
 function drawMob(m,tm){const sp=m.sp,g=sp.spr||(sp.spr=genMob(sp)),sc=m.scale,x=Math.round(m.x),y=Math.round(m.y);
@@ -151,7 +153,7 @@ function draw(tm){
   const tr=!getDaily().dug&&treasure();if(tr)list.push(tr);
   for(const m of mobs)list.push({k:'mob',x:m.x,y:m.y,m});
   for(const l of loot)list.push({k:'loot',x:l.x,y:l.y,it:l.it});
-  for(const o of list){if(o.k==='floor'||o.k==='door')drawObj(o,tm);else if(o.k==='fire')lights.push([o.x,o.y-6,62]);else if(o.k==='lantern')lights.push([o.x,o.y-15,46]);else if(o.k==='shrine')lights.push([o.x,o.y-12,30])}
+  for(const o of list){if(o.k==='floor'||o.k==='door')drawObj(o,tm);else if(o.k==='fire')lights.push([o.x,o.y-6,62]);else if(o.k==='lantern')lights.push([o.x,o.y-15,46]);else if(o.k==='shrine')lights.push([o.x,o.y-12,30]);else if(o.k==='wonder')lights.push([o.x,o.y-18,44]);else if(o.k==='herb'&&o.hd.glow)lights.push([o.x,o.y-6,16])}
   list.sort((a,b)=>a.y+(a.k==='wall'||a.k==='rwall'?8:0)-b.y-(b.k==='wall'||b.k==='rwall'?8:0));
   if(target&&!fish&&Math.floor(tm*3)%2){const tx=Math.round(target.x),ty=Math.round(target.y);B.fillStyle='#fff';for(const[a,b]of[[-8,-3],[7,-3],[-8,3],[7,3]]){B.fillRect(tx+a,ty+b,2,1);B.fillRect(tx+(a<0?a:a+1),ty+b+(b<0?0:-1),1,2)}}
   for(const o of list)if(o.k!=='floor'&&o.k!=='door')drawObj(o,tm);

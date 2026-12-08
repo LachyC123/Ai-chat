@@ -11,6 +11,13 @@ An endless pixel-art survival game on a procedural world. No build step — open
 - **People**: every villager has a job (fisher, woodcutter, farmer, guard, smith, cook, trader, elder…) and a daily routine: work by day, gather at the fire in the evening, go home at night. Guards defend the village.
 - **Talk**: take work, carry parcels between towns, give gifts, ask for rumours, and trade at prices that differ by community. Standing in each community rises from stranger to kin.
 - **Ways of life**: fishing, woodcutting, foraging, hunting, building, cooking and trading each level up as you do them and earn you a title.
+- **Boons**: each level offers three generated upgrades (a stat × a condition, such as "+18% sale prices in summer"). No fixed skill tree.
+- **Relics**: generated trinkets with their own pixel icon, name and one to three boons. Wear three; carry the rest in your Pack.
+- **Tempering**: weapons gain a chosen generated perk each time you temper them at a workbench.
+- **Herbs and dishes**: every region grows its own named herbs with their own effects. Cook any two ingredients by a fire to invent a named dish.
+- **Wonders**: rare one-of-a-kind landmarks with generated names and looks; the first visit gives a relic or boon.
+- **Seasons**: the year turns with the real calendar; land and trees change colour, winter brings snow, and each region has its own tint.
+- **A changing world**: villagers have traits, likes, friendships and gossip; they change jobs or move away over time. Communities have daily events (festivals, shortages, gluts, storms, raids) that shift prices and routines. Migrant creatures drift through regions every few days.
 - **Daily**: a buried treasure and a cull bounty each real day.
 - **Home**: build a house piece by piece. Walls keep creatures out and fires scare them off.
 - **Survive**: health, food, water and warmth; fishing, cooking, levels and a journal with a bestiary.
