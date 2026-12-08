@@ -1,14 +1,16 @@
 # Farholm
 
-A quiet top-down wander-and-survive game on an endless procedural world. Single file, no build step — open `index.html`.
+An endless pixel-art survival game on a procedural world. No build step — open `index.html`.
 
-- **Explore** meadow, woodland, pinewood, snowfield, savanna, desert, jungle and highlands. North is colder, south is hotter.
-- **Survive**: health, food, water and warmth, with a day/night cycle, rain and snow.
-- **Gather and make**: stone axe, campfire, fishing rod, workbench, lean-to, bedroll, trail flags.
+- **World**: endless terrain with ten biomes, rivers, day/night, rain, snow and red-moon nights. Named regions to discover.
 - **Realms**: pick a country; each has its own land and its own saved world.
-- **Neighbours**: simulated settlers arrive over real days and keep building their camps into villages.
-- **Come back daily**: a new buried treasure and new small jobs for coins each day; spend coins at neighbour camps.
-- **Build a house** piece by piece: floors, walls, doorways, fences, berry plots, lanterns.
-- **Fish** with a timing minigame and cook the catch at a fire.
+- **Creatures**: every species is generated — body plan, size, colours, eyes, horns, element, behaviour and name. Each region and biome has its own set. Elites carry modifiers; lairs hold a named keeper.
+- **Gear**: generated weapons (type × material × enchantment) and charms with passive effects. Find them, or forge and stitch them at a workbench.
+- **Places**: generated ruins with guarded chests, lairs, and standing stones that give a daily blessing.
+- **Neighbours**: simulated settlers arrive over real days and build their camps into villages. Daily jobs, a daily bounty, a daily buried treasure, and trading for coins.
+- **Home**: build a house piece by piece. Walls keep creatures out and fires scare them off.
+- **Survive**: health, food, water and warmth; fishing, cooking, levels and a journal with a bestiary.
 
-Controls: drag anywhere or WASD to move · action buttons or E/Q · C to make · M for the map. Progress saves in the browser.
+Controls: drag or WASD to move · Strike button or Space · E/Q to act · C make · J jobs · M map · B journal. Progress saves in the browser.
+
+Code: `js/core.js` (terrain, world, neighbours, places), `js/life.js` (creatures, gear, combat), `js/draw.js` (pixel renderer), `js/game.js` (rules, UI, input).
