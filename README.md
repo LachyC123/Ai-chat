@@ -24,4 +24,4 @@ An endless pixel-art survival game on a procedural world. No build step — open
 
 Controls: drag or WASD to move · Strike button or Space · E/Q to act · C make · J jobs · M map · B journal. Progress saves in the browser.
 
-Code: `js/core.js` (terrain, world, neighbours, places), `js/life.js` (creatures, gear, combat), `js/folk.js` (communities, villagers, trade, skills), `js/draw.js` (pixel renderer), `js/game.js` (rules, UI, input).
+Code: `js/core.js` (terrain, world, neighbours, places), `js/life.js` (creatures, gear, combat), `js/folk.js` (communities, villagers, trade, skills), `js/proc.js` (boons, relics, herbs, dishes, wonders, seasons, events), `js/draw.js` (pixel renderer), `js/game.js` (rules, UI, input).
