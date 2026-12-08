@@ -2,2527 +2,449 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>Town Sim — Phase 1 Skeleton</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Farholm</title>
 <style>
-  html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #1a1626; }
-  #game { display: block; width: 100vw; height: 100vh; touch-action: none;
-          image-rendering: pixelated; image-rendering: crisp-edges; }
-  .hud { position: fixed; font-family: ui-monospace, Menlo, Consolas, monospace;
-         color: #f2ead8; user-select: none; pointer-events: none; }
-  #clock { top: 10px; left: 10px; background: rgba(20,16,38,.72); padding: 6px 12px;
-           border-radius: 8px; font-size: 14px; letter-spacing: .5px; }
-  #hint { bottom: 10px; right: 12px; font-size: 12px; opacity: .75; text-align: right; }
-  #prompt { left: 50%; bottom: 96px; transform: translateX(-50%); font-size: 14px;
-            background: rgba(20,16,38,.8); padding: 5px 14px; border-radius: 999px; display: none; }
-  #dialogue { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%);
-              width: min(560px, 92vw); background: rgba(24,19,44,.94); color: #f2ead8;
-              border: 2px solid #7a6aa8; border-radius: 12px; padding: 12px 16px;
-              font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 14px;
-              line-height: 1.45; display: none; cursor: pointer; user-select: none; }
-  #dialogue .who { color: #ffcf6e; font-weight: bold; margin-bottom: 4px; }
-  #dialogue .more { float: right; opacity: .6; font-size: 11px; margin-top: 6px; }
-  #talkbtn { position: fixed; right: 22px; bottom: 30px; width: 64px; height: 64px;
-             border-radius: 50%; border: 2px solid #7a6aa8; background: rgba(24,19,44,.85);
-             color: #ffcf6e; font: bold 13px ui-monospace, monospace; display: none;
-             align-items: center; justify-content: center; touch-action: none; user-select: none; }
-  .cornerbtn { position: fixed; top: 8px; width: 36px; height: 36px; border-radius: 10px;
-               border: 1px solid #7a6aa8; background: rgba(24,19,44,.8); color: #f2ead8;
-               font-size: 18px; display: flex; align-items: center; justify-content: center;
-               cursor: pointer; user-select: none; touch-action: none; }
-  .panel { position: fixed; background: rgba(24,19,44,.96); color: #f2ead8;
-           border: 2px solid #7a6aa8; border-radius: 12px; padding: 14px 16px;
-           font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px;
-           line-height: 1.5; display: none; z-index: 10; }
-  .panel h3 { margin: 0 0 8px; font-size: 13px; color: #ffcf6e; }
-  .panel button { background: #3a2f5c; color: #f2ead8; border: 1px solid #7a6aa8;
-                  border-radius: 6px; padding: 4px 10px; font: inherit; cursor: pointer;
-                  margin: 2px 4px 2px 0; }
-  .panel input { background: #14102a; color: #f2ead8; border: 1px solid #7a6aa8;
-                 border-radius: 6px; padding: 4px 8px; font: inherit; width: 100%;
-                 box-sizing: border-box; margin: 4px 0 8px; }
-  .panel .note { opacity: .65; font-size: 11px; margin: 8px 0 0; }
-  #settings { top: 52px; right: 12px; width: min(320px, 88vw); }
-  #mempanel { top: 52px; right: 12px; width: min(360px, 90vw); max-height: 75vh;
-              overflow-y: auto; }
-  #mempanel .mem { border-bottom: 1px solid rgba(122,106,168,.35); padding: 4px 0; }
-  #mempanel .meta { color: #9d8fc7; font-size: 10px; }
-  #mempanel .score { color: #8fd18a; }
-  #lastretrieval { border: 1px solid rgba(122,106,168,.5); border-radius: 8px;
-                   padding: 6px 8px; margin-bottom: 10px; background: rgba(20,16,38,.5); }
+:root{--ink:#23302b;--paper:#f4ecd8;--edge:#cbbf9f;--accent:#d9643a;--ok:#4f8a4c}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#1c2622;color:var(--ink);
+  font-family:ui-rounded,"Trebuchet MS",system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
+canvas#game{position:fixed;inset:0;width:100%;height:100%;display:block}
+.panel{background:var(--paper);border:2px solid var(--ink);border-radius:14px;box-shadow:0 4px 0 rgba(0,0,0,.25)}
+#gauges{position:fixed;top:calc(10px + env(safe-area-inset-top));left:10px;display:flex;gap:8px}
+.g{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--ink);background:var(--paper)}
+.g i{width:32px;height:32px;border-radius:50%;background:var(--paper);display:grid;place-items:center;font-style:normal;font-size:10px;font-weight:700;letter-spacing:.3px}
+#clock{position:fixed;top:calc(10px + env(safe-area-inset-top));right:10px;padding:6px 10px;font-size:12px;font-weight:700;text-align:right;line-height:1.35}
+#top{position:fixed;top:calc(64px + env(safe-area-inset-top));right:10px;display:flex;flex-direction:column;gap:8px}
+button{font:inherit;font-weight:700;color:var(--ink);background:var(--paper);border:2px solid var(--ink);border-radius:12px;
+  padding:10px 14px;box-shadow:0 3px 0 rgba(0,0,0,.25);cursor:pointer}
+button:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.25)}
+button:disabled{opacity:.45}
+button.go{background:var(--accent);color:#fff}
+#acts{position:fixed;right:12px;bottom:calc(92px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px;align-items:flex-end}
+#acts button{font-size:16px;padding:14px 18px;min-width:120px}
+#inv{position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));display:flex;gap:6px;flex-wrap:wrap;justify-content:center;pointer-events:none}
+.chip{pointer-events:auto;display:flex;align-items:center;gap:6px;padding:6px 9px;font-size:12px;font-weight:700;border-radius:999px;
+  background:var(--paper);border:2px solid var(--ink)}
+.chip b{width:10px;height:10px;border-radius:3px;display:inline-block;border:1.5px solid var(--ink)}
+.chip.eat{background:#ffe9b8;cursor:pointer}
+#toast{position:fixed;left:50%;top:22%;transform:translateX(-50%);padding:8px 14px;font-size:13px;font-weight:700;opacity:0;transition:opacity .3s;pointer-events:none;text-align:center;max-width:86vw}
+.modal{position:fixed;inset:0;background:rgba(20,28,25,.55);display:none;place-items:center;padding:14px;z-index:5}
+.modal.on{display:grid}
+.sheet{width:min(430px,100%);max-height:88vh;overflow:auto;padding:16px;touch-action:pan-y}
+.sheet h2{margin:0 0 10px;font-size:20px}
+.rec{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1.5px dashed var(--edge)}
+.rec div{flex:1;font-size:13px;line-height:1.35}
+.rec small{display:block;opacity:.75;font-weight:400}
+.rec .need{font-weight:700}.rec .no{color:#b0402a}
+.row{display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap}
+#title .sheet{text-align:center}
+#title h1{font-size:44px;margin:6px 0 0;letter-spacing:1px}
+#title p{font-size:14px;line-height:1.5}
+#mapc{width:100%;border:2px solid var(--ink);border-radius:10px;image-rendering:auto;display:block}
 </style>
 </head>
 <body>
 <canvas id="game"></canvas>
-<div class="hud" id="clock"></div>
-<div class="hud" id="hint">WASD / arrows — move &nbsp;·&nbsp; E — talk &nbsp;·&nbsp; M — memories &nbsp;·&nbsp; T — time ×10</div>
-<div class="hud" id="prompt"></div>
-<div class="hud" id="playerchip" style="bottom:10px; left:12px; background:rgba(20,16,38,.72);
-     padding:6px 12px; border-radius:8px; font-size:12px"></div>
-<div id="toasts" style="position:fixed; top:52px; left:50%; transform:translateX(-50%);
-     display:flex; flex-direction:column; gap:6px; align-items:center; pointer-events:none;
-     font-family:ui-monospace,Menlo,Consolas,monospace; z-index:20"></div>
-<div id="dialogue">
-  <div class="who"></div><div class="line"></div>
-  <div id="dlgcontrols" style="display:none; margin-top:8px">
-    <input id="dlginput" type="text" maxlength="200" placeholder="Say something…" autocomplete="off"
-           style="width:100%; box-sizing:border-box; background:#14102a; color:#f2ead8;
-                  border:1px solid #7a6aa8; border-radius:6px; padding:6px 8px; font:inherit">
-    <div style="margin-top:6px">
-      <button id="dlgsend" style="background:#3a2f5c; color:#ffcf6e; border:1px solid #7a6aa8;
-              border-radius:6px; padding:4px 12px; font:inherit; cursor:pointer">Say</button>
-      <button id="dlgleave" style="background:#2a2344; color:#f2ead8; border:1px solid #7a6aa8;
-              border-radius:6px; padding:4px 12px; font:inherit; cursor:pointer">Leave</button>
-    </div>
-  </div>
-  <div class="more">tap / E</div>
+<div id="gauges">
+  <div class="g" id="gH"><i>HP</i></div><div class="g" id="gF"><i>FOOD</i></div>
+  <div class="g" id="gW"><i>H2O</i></div><div class="g" id="gT"><i>HEAT</i></div>
 </div>
-<div id="talkbtn">TALK</div>
-<div id="gearbtn" class="cornerbtn" style="right: 12px" title="Settings">⚙</div>
-<div id="membtn" class="cornerbtn" style="right: 56px" title="Memory stream (M)">🧠</div>
+<div id="clock" class="panel"></div>
+<div id="top"><button id="bCraft">Make</button><button id="bMap">Map</button></div>
+<div id="acts"></div>
+<div id="inv"></div>
+<div id="toast" class="panel"></div>
+
+<div class="modal" id="craft"><div class="panel sheet"><h2>Make things</h2><div id="recs"></div>
+  <div class="row"><button id="xCraft">Close</button></div></div></div>
+<div class="modal" id="map"><div class="panel sheet"><h2>Map</h2><canvas id="mapc" width="300" height="300"></canvas>
+  <p id="mapt" style="font-size:12px;margin:8px 0 0"></p><div class="row"><button id="xMap">Close</button></div></div></div>
+<div class="modal on" id="title"><div class="panel sheet">
+  <h1>Farholm</h1><p><b>A quiet wander-and-survive game on an endless hand-grown world.</b></p>
+  <p>Gather branches and stones, make an axe, light a fire, catch fish, build a camp. Walk far enough and the land changes — pines, snow, savanna, desert, jungle.</p>
+  <p style="font-size:12px;opacity:.8">Move: drag anywhere / WASD · Act: buttons / E, Q · Make: C · Map: M</p>
+  <div class="row" style="justify-content:center"><button class="go" id="bPlay">Begin</button><button id="bNew">New world</button></div>
+</div></div>
 
-<div id="settings" class="panel">
-  <h3>Settings</h3>
-  <p class="note" style="margin:0 0 8px">One OpenAI key runs the whole game — dialogue,
-  planning <em>and</em> memory embeddings. Just paste it below and press Save. The Anthropic
-  key is optional (only if you'd rather use Claude Fable 5 for the voice).</p>
-  <label>OpenAI API key — powers everything</label>
-  <input id="keyinput" type="password" placeholder="sk-..." autocomplete="off">
-  <label>Anthropic API key — optional (Fable 5 voice)</label>
-  <input id="anthropickeyinput" type="password" placeholder="sk-ant-..." autocomplete="off">
-  <label>Which model does the thinking?</label>
-  <select id="llmprovider" style="width:100%; box-sizing:border-box; background:#14102a; color:#f2ead8;
-          border:1px solid #7a6aa8; border-radius:6px; padding:4px 8px; font:inherit; margin:4px 0 8px">
-    <option value="auto">Auto — Fable 5 if its key is set, otherwise OpenAI</option>
-    <option value="openai">OpenAI gpt-4o-mini (uses your OpenAI key)</option>
-    <option value="anthropic">Anthropic Claude Fable 5</option>
-  </select>
-  <div>
-    <button id="savekey">Save keys</button>
-    <button id="clearkey">Clear keys</button>
-    <button id="resetsave">Reset save data</button>
-  </div>
-  <div id="embedstatus" style="margin-top:8px"></div>
-  <p class="note">Keys never leave this browser (localStorage). With just an OpenAI key,
-  every NPC plans, talks, reflects and gossips via <code>gpt-4o-mini</code>, and memory
-  retrieval uses <code>text-embedding-3-small</code> — no Anthropic key needed. Without any
-  key the sim still runs on fallback rhythms + canned dialogue.</p>
-</div>
-
-<div id="mempanel" class="panel">
-  <h3 id="memtitle">Memory stream</h3>
-  <div id="npctabs" style="margin-bottom:8px"></div>
-  <div id="planview" style="border:1px solid rgba(122,106,168,.5); border-radius:8px;
-       padding:6px 8px; margin-bottom:10px; background:rgba(20,16,38,.5)"></div>
-  <div id="lastretrieval">No retrieval yet — talk to someone (E) to run one.</div>
-  <div id="memlist"></div>
-</div>
-
-<!-- ================================================================
-     SIM CORE — pure logic, no DOM/canvas. This block is also loaded
-     by test/headless.mjs, so keep it environment-agnostic.
-     ================================================================ -->
-<script id="sim-core">
-const SIM = (() => {
-  const TILE = 16, MAP_W = 40, MAP_H = 28;
-  const DAY_REAL_SECONDS = 600;               // 1 in-game day = 10 real minutes
-  const T = { GRASS:0, PATH:1, WATER:2, TREE:3, WALL:4, ROOF:5, DOOR:6, STALL:7, FLOWER:8,
-              FLOOR:9, OVEN:10, COUNTER:11, SHELF:12, TABLE:13, BENCH:14, BUNK:15 };
-  const SOLID = new Set([T.WATER, T.TREE, T.WALL, T.ROOF, T.STALL,
-                         T.OVEN, T.COUNTER, T.SHELF, T.TABLE, T.BENCH, T.BUNK]);
-
-  // Deterministic PRNG so map decoration is identical in browser and headless runs.
-  function mulberry32(seed) {
-    return function () {
-      seed |= 0; seed = (seed + 0x6D2B79F5) | 0;
-      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-  }
-
-  // ---- Buildings (schema per plan §6) --------------------------------
-  // The bakery is drawn cutaway-style: walls + visible interior with
-  // objects Mara works at. Workstation "stand" spots are the walkable
-  // tiles adjacent to each object.
-  const BUILDINGS = [
-    { id: "building_bakery", name: "Mara's Bakery", function: "shop", owner: "npc_mara",
-      open_hours: ["07:00", "19:00"], rect: { x: 6, y: 4, w: 9, h: 8 }, door: { x: 10, y: 11 },
-      interior: {
-        objects: [
-          { tile: "OVEN",    at: [[7, 5], [8, 5]] },
-          { tile: "TABLE",   at: [[12, 5], [13, 5]] },
-          { tile: "COUNTER", at: [[9, 8], [10, 8], [11, 8]] },
-          { tile: "SHELF",   at: [[7, 8], [7, 9]] },
-        ],
-      },
-      workstations: {
-        oven:    { stand: { x: 8, y: 6 },  label: "baking at the oven" },
-        counter: { stand: { x: 10, y: 7 }, label: "serving at the counter" },
-        knead:   { stand: { x: 12, y: 6 }, label: "kneading dough" },
-        shelf:   { stand: { x: 8, y: 8 },  label: "stocking the shelves" },
-      } },
-    { id: "building_bakery_house", name: "Mara's House", function: "home", owner: "npc_mara",
-      open_hours: null, rect: { x: 27, y: 5, w: 6, h: 4 }, door: { x: 29, y: 8 } },
-    { id: "building_tomas_house", name: "Tomas's House", function: "home", owner: "npc_tomas",
-      open_hours: null, rect: { x: 33, y: 15, w: 5, h: 4 }, door: { x: 35, y: 18 } },
-    { id: "building_edith_cottage", name: "Edith's Cottage", function: "home", owner: "npc_edith",
-      open_hours: null, rect: { x: 11, y: 15, w: 4, h: 4 }, door: { x: 12, y: 18 } },
-    { id: "building_station", name: "Constable's Station", function: "work", owner: "npc_bram",
-      open_hours: null, rect: { x: 25, y: 15, w: 6, h: 4 }, door: { x: 28, y: 18 },
-      interior: {
-        objects: [
-          { tile: "BUNK", at: [[26, 16]] },    // the cell cot
-          { tile: "TABLE", at: [[29, 16]] },   // Bram's desk
-        ],
-      },
-      cell: { x: 26, y: 17 } },
-    { id: "building_hideout", name: "Old Boat Shed", function: "home", owner: "npc_silas",
-      open_hours: null, rect: { x: 31, y: 22, w: 5, h: 4 }, door: { x: 33, y: 25 } },
-  ];
-  const STATION = () => BUILDINGS.find((b) => b.id === "building_station");
-
-  // The park: benches by the pond, a strip of path, open to everyone.
-  const PARK_BENCHES = [[11, 22], [13, 24]];
-  const PARK_SPOTS = [{ x: 12, y: 22 }, { x: 13, y: 23 }, { x: 12, y: 24 }];
-
-  function insideBuilding(b, x, y) {
-    return x >= b.rect.x && x < b.rect.x + b.rect.w && y >= b.rect.y && y < b.rect.y + b.rect.h;
-  }
-  function isOpen(b, minutes) {
-    if (!b.open_hours) return true;
-    return minutes >= hm(b.open_hours[0]) && minutes < hm(b.open_hours[1]);
-  }
-
-  const MARKET_SPOT = { x: 19, y: 18 };
-
-  function buildMap() {
-    const m = [];
-    const rnd = mulberry32(1337);
-    for (let y = 0; y < MAP_H; y++) {
-      m.push([]);
-      for (let x = 0; x < MAP_W; x++) m[y].push(rnd() < 0.06 ? T.FLOWER : T.GRASS);
-    }
-    const set = (x, y, t) => { if (x >= 0 && x < MAP_W && y >= 0 && y < MAP_H) m[y][x] = t; };
-
-    // Pond (bottom-left)
-    for (let y = 20; y <= 25; y++)
-      for (let x = 3; x <= 10; x++) {
-        const dx = (x - 6.5) / 3.8, dy = (y - 22.5) / 2.6;
-        if (dx * dx + dy * dy < 1) set(x, y, T.WATER);
-      }
-
-    // Paths: main east-west street + spurs to each door and the plaza
-    for (let x = 8; x <= 31; x++) set(x, 13, T.PATH);
-    set(10, 12, T.PATH);                                      // bakery spur
-    for (let y = 9; y <= 13; y++) set(29, y, T.PATH);         // Mara's house spur
-    for (let y = 13; y <= 15; y++) set(19, y, T.PATH);        // plaza spur
-    for (let x = 25; x <= 35; x++) set(x, 19, T.PATH);        // to Tomas's house
-    set(35, 19, T.PATH);
-    set(12, 19, T.PATH); set(12, 20, T.PATH);                 // Edith's cottage spur
-    for (let x = 11; x <= 14; x++) set(x, 20, T.PATH);        // cottage row to plaza
-    for (let y = 21; y <= 24; y++) set(12, y, T.PATH);        // park path
-    set(13, 23, T.PATH);
-    for (let x = 32; x <= 34; x++) set(x, 26, T.PATH);        // boat shed yard
-
-    // Market plaza
-    for (let y = 15; y <= 21; y++)
-      for (let x = 15; x <= 24; x++) set(x, y, T.PATH);
-    set(16, 16, T.STALL); set(22, 16, T.STALL); set(24, 16, T.STALL); set(16, 21, T.STALL);
-
-    // Park benches by the pond
-    for (const [bx, by] of PARK_BENCHES) set(bx, by, T.BENCH);
-
-    // Buildings. Interior buildings get a cutaway: wall perimeter, floor
-    // inside, furniture objects. Others get the roof-and-front-wall look.
-    for (const b of BUILDINGS) {
-      const { x, y, w, h } = b.rect;
-      if (b.interior) {
-        for (let ry = y; ry < y + h; ry++)
-          for (let rx = x; rx < x + w; rx++) {
-            const edge = ry === y || ry === y + h - 1 || rx === x || rx === x + w - 1;
-            set(rx, ry, edge ? T.WALL : T.FLOOR);
-          }
-        for (const obj of b.interior.objects)
-          for (const [ox, oy] of obj.at) set(ox, oy, T[obj.tile]);
-      } else {
-        for (let ry = y; ry < y + h - 1; ry++)
-          for (let rx = x; rx < x + w; rx++) set(rx, ry, T.ROOF);
-        for (let rx = x; rx < x + w; rx++) set(rx, y + h - 1, T.WALL);
-      }
-      set(b.door.x, b.door.y, T.DOOR);
-    }
-
-    // Tree ring at the map border + scattered trees clear of paths/buildings
-    for (let x = 0; x < MAP_W; x++) { set(x, 0, T.TREE); set(x, MAP_H - 1, T.TREE); }
-    for (let y = 0; y < MAP_H; y++) { set(0, y, T.TREE); set(MAP_W - 1, y, T.TREE); }
-    const rnd2 = mulberry32(9001);
-    for (let i = 0; i < 46; i++) {
-      const x = 1 + Math.floor(rnd2() * (MAP_W - 2));
-      const y = 1 + Math.floor(rnd2() * (MAP_H - 2));
-      if (m[y][x] === T.GRASS || m[y][x] === T.FLOWER) {
-        let nearPath = false;
-        for (let dy = -1; dy <= 1; dy++)
-          for (let dx = -1; dx <= 1; dx++) {
-            const t = (m[y + dy] || [])[x + dx];
-            if (t === T.PATH || t === T.DOOR) nearPath = true;
-          }
-        if (!nearPath) set(x, y, T.TREE);
-      }
-    }
-    return m;
-  }
-
-  // ---- A* pathfinding (4-directional; map is tiny, arrays are fine) --
-  function findPath(map, sx, sy, tx, ty) {
-    if (map[ty] === undefined || SOLID.has(map[ty][tx])) return null;
-    const key = (x, y) => y * MAP_W + x;
-    const open = [{ x: sx, y: sy, g: 0, f: 0, parent: null }];
-    const seen = new Map([[key(sx, sy), 0]]);
-    while (open.length) {
-      let bi = 0;
-      for (let i = 1; i < open.length; i++) if (open[i].f < open[bi].f) bi = i;
-      const cur = open.splice(bi, 1)[0];
-      if (cur.x === tx && cur.y === ty) {
-        const path = [];
-        for (let n = cur; n; n = n.parent) path.unshift({ x: n.x, y: n.y });
-        return path;
-      }
-      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        const nx = cur.x + dx, ny = cur.y + dy;
-        if (nx < 0 || ny < 0 || nx >= MAP_W || ny >= MAP_H) continue;
-        if (SOLID.has(map[ny][nx])) continue;
-        const g = cur.g + 1;
-        const k = key(nx, ny);
-        if (seen.has(k) && seen.get(k) <= g) continue;
-        seen.set(k, g);
-        open.push({ x: nx, y: ny, g, f: g + Math.abs(nx - tx) + Math.abs(ny - ty), parent: cur });
-      }
-    }
-    return null;
-  }
-
-  // ---- Clock ---------------------------------------------------------
-  const hm = (s) => { const [h, m] = s.split(":").map(Number); return h * 60 + m; };
-  const fmtClock = (min) => {
-    const h = Math.floor(min / 60) % 24, m = Math.floor(min % 60);
-    return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
-  };
-
-  // ---- Memory stream (plan §3 steps 1-3, §6 memory schema) -------------
-  const EMBED_BATCH = 32;
-  const PERCEPTION_RADIUS = 4;        // tiles — small on purpose (plan §3.1)
-  const PERCEPTION_COOLDOWN_MIN = 45; // sim minutes between repeat notices
-
-  const absMinutes = (clock) => (clock.day - 1) * 1440 + clock.minutes;
-  const fmtTimestamp = (ts) => `day${Math.floor(ts / 1440) + 1}_${fmtClock(ts % 1440)}`;
-
-  // Importance 1-10, scored once at creation — cheap heuristic, never a
-  // model call (plan §3.2). First matching rule wins.
-  const IMPORTANCE_RULES = [
-    [9, /\b(fight|fought|attack\w*|argu\w*|shout\w*|stole|steal\w*|theft|threat\w*)\b/i],
-    [8, /\b(gift\w*|gave|confess\w*|secret\w*|love|kiss\w*)\b/i],
-    [7, /\b(help\w*|fix\w*|rescu\w*|broke|accident\w*|hurt|injur\w*)\b/i],
-    [6, /\b(rumor\w*|gossip\w*|heard that)\b/i],
-    [4, /\b(player|talk\w*|chat\w*|conversation\w*)\b/i],
-    [2, /\b(open\w*|clos\w*|walk\w*|arriv\w*|woke|sleep\w*|turned in|saw)\b/i],
-  ];
-  function scoreImportance(text, type) {
-    if (type === "reflection") return 6;
-    for (const [v, re] of IMPORTANCE_RULES) if (re.test(text)) return v;
-    return 3;
-  }
-
-  function addMemory(state, npc, type, text, opts = {}) {
-    const ts = absMinutes(state.clock);
-    const mem = {
-      id: `mem_${String(state.memCounter++).padStart(5, "0")}`,
-      npc: npc.id, timestamp: fmtTimestamp(ts), ts, type, text,
-      importance: opts.importance ?? scoreImportance(text, type),
-      embedding: null,
-      related_ids: opts.related_ids ?? [],
-    };
-    npc.memories.push(mem);
-    state.embedQueue.push(mem);
-    // Reaction/interruption check (plan §3.6): a cheap importance
-    // threshold, never a model call. Escalation to a re-plan happens in
-    // the consumer via takeInterrupt().
-    if (mem.importance >= REPLAN_THRESHOLD) npc.pendingInterrupt = mem;
-    // Reflection accrual (plan §3.4): when the weight of what's happened
-    // since the last reflection crosses a threshold, flag a synthesis pass.
-    // Reflections themselves don't count, or they'd feed back forever.
-    if (type !== "reflection") {
-      npc.importanceSinceReflection += mem.importance;
-      if (npc.importanceSinceReflection >= REFLECTION_THRESHOLD) npc.needsReflection = true;
-    }
-    return mem;
-  }
-
-  function cosineSim(a, b) {
-    let dot = 0, na = 0, nb = 0;
-    for (let i = 0; i < a.length; i++) { dot += a[i] * b[i]; na += a[i] * a[i]; nb += b[i] * b[i]; }
-    const n = Math.sqrt(na) * Math.sqrt(nb);
-    return n > 0 ? dot / n : 0;
-  }
-
-  // Embedding provider is injected (browser: OpenAI fetch when a key is
-  // configured; headless tests: deterministic mock; default: none, and the
-  // sim runs fine — retrieval falls back to recency + importance).
-  function setEmbedder(state, fn) { state.embedder = fn; }
-
-  async function embedText(state, text) {
-    if (!state.embedder) return null;
-    state.modelCalls.embeddings++;
-    return (await state.embedder([text]))[0];
-  }
-
-  async function processEmbedQueue(state) {
-    if (!state.embedder || !state.embedQueue.length) return 0;
-    const batch = state.embedQueue.splice(0, EMBED_BATCH);
-    state.modelCalls.embeddings++; // one batched API call
-    try {
-      const vecs = await state.embedder(batch.map((m) => m.text));
-      batch.forEach((m, i) => { m.embedding = vecs[i]; });
-      return batch.length;
-    } catch (e) {
-      state.embedQueue.unshift(...batch); // keep for retry
-      throw e;
-    }
-  }
-
-  // Retrieval (plan §3.3): score = α·recency + β·importance + γ·relevance,
-  // recency = 0.99^hours_elapsed, each component min-max normalized to
-  // [0,1] across the candidate set before weighting. Top-N by score.
-  const minmax = (vals) => {
-    const mn = Math.min(...vals), mx = Math.max(...vals);
-    return mx - mn < 1e-9 ? vals.map(() => 1) : vals.map((v) => (v - mn) / (mx - mn));
-  };
-  function retrieveMemories(state, npc, { queryVec = null, N = 12,
-      weights = { recency: 1, importance: 1, relevance: 1 } } = {}) {
-    if (!npc.memories.length) return [];
-    const now = absMinutes(state.clock);
-    const rec = minmax(npc.memories.map((m) => Math.pow(0.99, Math.max(0, (now - m.ts) / 60))));
-    const imp = minmax(npc.memories.map((m) => m.importance));
-    const rel = minmax(npc.memories.map((m) =>
-      queryVec && m.embedding ? cosineSim(m.embedding, queryVec) : 0));
-    return npc.memories
-      .map((m, i) => ({
-        memory: m, recency: rec[i], importance: imp[i], relevance: rel[i],
-        score: weights.recency * rec[i] + weights.importance * imp[i] + weights.relevance * rel[i],
-      }))
-      .sort((a, b) => b.score - a.score)
-      .slice(0, N);
-  }
-
-  // ---- Perception (plan §3.1): raw observations into the stream ---------
-  const NPC_SIGHTING_COOLDOWN_MIN = 180; // colleagues share a room all day
-  const ACTIVITY_OBS = {
-    wake:          "Woke up at home and got ready for the day.",
-    open_shop:     "Opened the bakery for the morning.",
-    tend_shop:     "Tended the counter at the bakery.",
-    market_gossip: "Went to the market square to hear the day's news.",
-    head_home:     "Headed home for the evening.",
-    sleep:         "Turned in for the night.",
-  };
-  const PLACE_PHRASE = { home: "near home", bakery: "at the bakery",
-                         market: "at the market square", park: "at the park" };
-
-  function perceive(state, npc) {
-    const now = absMinutes(state.clock);
-    // Activity transitions become observations (generic fallback text so
-    // AI-invented activity ids still produce memories)
-    if (npc.lastActivityKey !== npc.activity.activity) {
-      npc.lastActivityKey = npc.activity.activity;
-      addMemory(state, npc, "observation",
-        ACTIVITY_OBS[npc.activity.activity] || `Began ${npc.activity.label}.`);
-    }
-    // Nearby people (player + other NPCs) within the perception radius,
-    // cooldown-limited per person so it isn't logged per tick
-    const others = [
-      { id: "player", label: "the player", x: state.player.x, y: state.player.y },
-      ...state.npcs.filter((o) => o !== npc).map((o) => ({ id: o.id, label: o.name, x: o.x, y: o.y })),
-    ];
-    for (const o of others) {
-      if (Math.hypot(o.x - npc.x, o.y - npc.y) > PERCEPTION_RADIUS) continue;
-      const cd = o.id === "player" ? PERCEPTION_COOLDOWN_MIN : NPC_SIGHTING_COOLDOWN_MIN;
-      const last = npc.perceptionCooldowns[o.id] ?? -Infinity;
-      if (now - last < cd) continue;
-      npc.perceptionCooldowns[o.id] = now;
-      addMemory(state, npc, "observation",
-        `Noticed ${o.label} nearby ${PLACE_PHRASE[npc.activity.place] || "in town"}.`);
-    }
-  }
-
-  // A business only actually operates when a non-jailed staffer is present.
-  // This is the hinge for cascading consequences (plan design pillar
-  // "each action impacts another"): if the staff are arrested, or simply
-  // chose a day at the park, the shop is DARK — and everyone who came for
-  // bread finds out and reacts.
-  const BREAD_PRICE = 2; // coins
-  // Staff = anyone employed at the bakery (NPCs *or* a hired player).
-  function bakeryStaff(state) {
-    const list = state.npcs.filter((o) => o.workplace === BUILDINGS[0].id && !o.jailedUntil);
-    if (state.player.workplace === BUILDINGS[0].id) list.push(state.player);
-    return list;
-  }
-  function bakeryOnDuty(state) {
-    if (!isOpen(BUILDINGS[0], state.clock.minutes)) return null;
-    // a staffer anywhere inside the shop (any workstation) is minding it
-    return bakeryStaff(state).find((o) => insideBuilding(BUILDINGS[0], o.x, o.y)) || null;
-  }
-
-  // Non-staff visitors buy bread when a worker is on duty (once per day)
-  // and can afford it; the coin actually moves. Otherwise they notice the
-  // shop is shut and wonder why (a consequence memory that bends their day).
-  function maybeBuyBread(state, npc) {
-    if (npc.lastPurchaseDay === state.clock.day || npc.noticedShutDay === state.clock.day) return;
-    if (npc.workplace === BUILDINGS[0].id) return; // staff don't queue as customers
-    const spot = npc.locations.bakery;
-    if (Math.hypot(npc.x - spot.x, npc.y - spot.y) > 0.6) return;
-    const worker = bakeryOnDuty(state);
-    if (!worker) {
-      // Came for bread; nobody's minding the counter.
-      npc.noticedShutDay = state.clock.day;
-      const jailedStaff = state.npcs.filter((o) =>
-        o.workplace === BUILDINGS[0].id && o.jailedUntil).map((o) => o.name);
-      const why = jailedStaff.length
-        ? `— word is ${jailedStaff.join(" and ")} got taken in by the constable`
-        : "and no one was minding it";
-      addMemory(state, npc, "observation",
-        `Went for my bread but the bakery was shut ${why}.`, { importance: 6 });
-      return;
-    }
-    if ((npc.coins || 0) < BREAD_PRICE) {
-      npc.noticedShutDay = state.clock.day; // don't retry all day
-      addMemory(state, npc, "observation",
-        `Wanted a loaf but I couldn't spare the ${BREAD_PRICE} coins today. Went without.`, { importance: 5 });
-      return;
-    }
-    npc.lastPurchaseDay = state.clock.day;
-    npc.coins -= BREAD_PRICE;
-    worker.coins = (worker.coins || 0) + BREAD_PRICE;
-    takeWorldItem(state, 10, 8, 3); // a loaf leaves the counter if one's there
-    npc.inventory.push("bread_loaf");
-    const wname = worker === state.player ? "you" : worker.name;
-    addMemory(state, npc, "observation", `Bought a fresh loaf from ${wname} at the bakery for ${BREAD_PRICE} coins.`);
-    if (worker !== state.player)
-      addMemory(state, worker, "observation", `Sold a fresh loaf to ${npc.name} for ${BREAD_PRICE} coins.`);
-  }
-
-  // ---- The cast (per-NPC sheets, plan §5-6) ----------------------------
-  // Each NPC's anchors are only a FALLBACK rhythm. With an LLM configured
-  // they plan their own days — nothing is mandatory; skipping work for the
-  // park is a valid choice. On any plan failure the previous plan is kept.
-  const MARA_ANCHORS = [
-    // [time, activity, place, label shown above her head]
-    ["06:00", "wake",          "home",   "waking up"],
-    ["07:00", "open_shop",     "bakery", "opening the bakery"],
-    ["08:00", "tend_shop",     "bakery", "selling bread"],
-    ["12:00", "market_gossip", "market", "gossiping at the market"],
-    ["13:30", "tend_shop",     "bakery", "selling bread"],
-    ["19:00", "head_home",     "home",   "closing up, heading home"],
-    ["22:00", "sleep",         "home",   "sleeping"],
-  ];
-  const TOMAS_ANCHORS = [
-    ["06:30", "wake",        "home",   "waking up"],
-    ["07:30", "work",        "bakery", "helping at the bakery"],
-    ["13:00", "lunch_break", "market", "lunch at the market"],
-    ["14:00", "work",        "bakery", "afternoon shift"],
-    ["18:30", "head_home",   "home",   "heading home"],
-    ["21:30", "sleep",       "home",   "sleeping"],
-  ];
-  const EDITH_ANCHORS = [
-    ["07:30", "wake",         "home",   "waking up slowly"],
-    ["09:00", "bakery_visit", "bakery", "picking up a seeded loaf"],
-    ["10:30", "park_time",    "park",   "feeding the birds at the park"],
-    ["13:00", "lunch",        "home",   "lunch at home"],
-    ["15:00", "market_stroll","market", "browsing the market"],
-    ["16:30", "park_time",    "park",   "knitting on a park bench"],
-    ["19:00", "evening",      "home",   "settling in for the evening"],
-    ["21:00", "sleep",        "home",   "sleeping"],
-  ];
-
-  const BRAM_ANCHORS = [
-    ["06:30", "wake",          "home",   "morning briefing with himself"],
-    ["08:00", "patrol_market", "market", "patrolling the market"],
-    ["11:30", "patrol_park",   "park",   "walking the park beat"],
-    ["13:00", "paperwork",     "home",   "paperwork at the station"],
-    ["14:30", "patrol_market", "market", "afternoon market patrol"],
-    ["17:00", "rounds",        "bakery", "evening rounds at the bakery"],
-    ["19:30", "station_night", "home",   "back at the station"],
-    ["22:30", "sleep",         "home",   "sleeping"],
-  ];
-  const SILAS_ANCHORS = [
-    ["07:30", "wake",            "home",   "waking at the boat shed"],
-    ["09:00", "fishing",         "park",   "fishing at the pond"],
-    ["11:00", "market_business", "market", "working the market crowd"],
-    ["14:00", "lie_low",         "home",   "lying low at the shed"],
-    ["16:00", "market_evening",  "market", "one more pass of the market"],
-    ["19:30", "den_time",        "home",   "back at the shed"],
-    ["23:00", "sleep",           "home",   "sleeping"],
-  ];
-  const REN_ANCHORS = [
-    ["08:00", "wake",          "home",   "waking at the boat shed"],
-    ["10:00", "market_rounds", "market", "drifting through the market"],
-    ["14:00", "park_watch",    "park",   "idling at the park"],
-    ["16:30", "den_time",      "home",   "back at the shed"],
-    ["22:30", "sleep",         "home",   "sleeping"],
-  ];
-  const PIP_ANCHORS = [
-    ["08:30", "wake",       "home",   "waking at the boat shed"],
-    ["09:30", "bakery_run", "bakery", "fetching bread for the crew"],
-    ["11:00", "lookout",    "market", "loitering near the stalls"],
-    ["13:30", "park_time",  "park",   "skipping stones at the pond"],
-    ["17:00", "den_time",   "home",   "back at the shed"],
-    ["22:00", "sleep",      "home",   "sleeping"],
-  ];
-
-  const NPC_DEFS = [
-    { id: "npc_mara", name: "Mara", role: "baker and owner of the bakery",
-      traits: ["warm", "gossipy", "proud"], pronoun: "she",
-      wants: "the bakery bustling and the town's gossip flowing through her shop",
-      goal: "make the bakery the beating heart of the town",
-      home: "building_bakery_house", workplace: "building_bakery", stationOffset: 0,
-      anchors: MARA_ANCHORS, coins: 30, inventory: ["bread_loaf", "bread_loaf", "spare_key"],
-      relationships: {
-        npc_tomas: { affinity: 0.6, summary: "Trusts him since he fixed her oven; a good hire." },
-        npc_edith: { affinity: 0.4, summary: "A dependable regular with strong opinions about rye." },
-        npc_bram:  { affinity: 0.5, summary: "The constable takes his evening bun very seriously." },
-        npc_silas: { affinity: 0.1, summary: "A fisherman who never seems to sell any fish." },
-        npc_ren:   { affinity: 0.0, summary: "Drifts around the market a lot. Never buys." },
-        npc_pip:   { affinity: 0.3, summary: "Sweet boy, buys bread daily. Too thin, though." },
-        player:    { affinity: 0.1, summary: "Hasn't formed a strong opinion yet." },
-      },
-      locations: { market: { x: 19, y: 18 }, park: PARK_SPOTS[0] } },
-    { id: "npc_tomas", name: "Tomas", role: "baker's assistant",
-      traits: ["quiet", "practical", "kind"], pronoun: "he",
-      wants: "steady work and no trouble",
-      goal: "save enough to open his own workshop one day",
-      home: "building_tomas_house", workplace: "building_bakery", stationOffset: 1,
-      anchors: TOMAS_ANCHORS, coins: 14, inventory: ["toolbox"],
-      relationships: {
-        npc_mara:  { affinity: 0.7, summary: "She gave him work when nobody else would." },
-        npc_edith: { affinity: 0.3, summary: "Sweet old lady; always asks after his mother." },
-        npc_bram:  { affinity: 0.4, summary: "Decent sort. Keeps the peace without swagger." },
-        npc_silas: { affinity: -0.1, summary: "Something's off about that man's fishing." },
-        npc_ren:   { affinity: 0.0, summary: "Barely knows her." },
-        npc_pip:   { affinity: 0.2, summary: "Kid could use a proper trade." },
-        player:    { affinity: 0.0, summary: "A stranger, so far." },
-      },
-      locations: { market: { x: 18, y: 17 }, park: PARK_SPOTS[1] } },
-    { id: "npc_edith", name: "Edith", role: "retired seamstress",
-      traits: ["sharp-tongued", "nostalgic", "kind-hearted"], pronoun: "she",
-      wants: "company, fresh bread, and to feel useful",
-      goal: "teach somebody to sew properly before her hands give out",
-      home: "building_edith_cottage", workplace: null,
-      anchors: EDITH_ANCHORS, coins: 20, inventory: ["knitting_needles"],
-      relationships: {
-        npc_mara:  { affinity: 0.6, summary: "Buys a seeded loaf most mornings; likes her gossip." },
-        npc_tomas: { affinity: 0.3, summary: "A polite boy who carries her basket sometimes." },
-        npc_bram:  { affinity: 0.5, summary: "Knew his mother. Good family." },
-        npc_silas: { affinity: 0.2, summary: "Charming, in the way that makes you count your rings." },
-        npc_ren:   { affinity: 0.1, summary: "Restless girl. Reminds her of herself, once." },
-        npc_pip:   { affinity: 0.5, summary: "That boy needs a grandmother more than a gang of friends." },
-        player:    { affinity: 0.0, summary: "A new face in town." },
-      },
-      bakerySpot: { x: 10, y: 9 },
-      locations: { market: { x: 20, y: 19 }, park: PARK_SPOTS[2] } },
-    { id: "npc_bram", name: "Bram", role: "town constable",
-      traits: ["dutiful", "observant", "fair"], pronoun: "he",
-      wants: "a quiet, orderly town where nobody locks their doors",
-      goal: "catch whoever has been working the market crowds",
-      isOfficer: true,
-      home: "building_station", workplace: null,
-      anchors: BRAM_ANCHORS, coins: 18, inventory: ["ledger", "iron_key"],
-      relationships: {
-        npc_mara:  { affinity: 0.5, summary: "Her evening bun is the best part of the rounds." },
-        npc_tomas: { affinity: 0.4, summary: "Honest worker. Notices things, too." },
-        npc_edith: { affinity: 0.5, summary: "She hears everything in this town. Useful. Terrifying." },
-        npc_silas: { affinity: -0.2, summary: "A fisherman with dry boots. Watching him." },
-        npc_ren:   { affinity: -0.1, summary: "Quick hands, quick eyes. Watching her too." },
-        npc_pip:   { affinity: 0.1, summary: "That boy is in bad company and knows it." },
-        player:    { affinity: 0.0, summary: "New arrival. No record. Yet." },
-      },
-      bakerySpot: { x: 11, y: 9 },
-      locations: { market: { x: 19, y: 17 }, park: { x: 14, y: 21 } } },
-    { id: "npc_silas", name: "Silas", role: "fisherman",
-      traits: ["calculating", "charming", "patient"], pronoun: "he",
-      wants: "easy coin and no attention",
-      goal: "keep the crew fed without the constable ever looking his way",
-      gang: true, cred: 3, homeSpot: { x: 33, y: 26 }, riskAppetite: 0.35,
-      secret: "he runs the Mudlarks, the town's petty thieving crew; the fishing is a cover",
-      home: "building_hideout", workplace: null,
-      anchors: SILAS_ANCHORS, coins: 8, inventory: ["fishing_rod", "lockpicks"],
-      relationships: {
-        npc_ren:   { affinity: 0.6, summary: "His best hands. Too hungry for her own good." },
-        npc_pip:   { affinity: 0.4, summary: "Soft, but loyal. Needs watching, not scolding." },
-        npc_bram:  { affinity: -0.5, summary: "The constable smells something. Stay boring." },
-        npc_mara:  { affinity: 0.2, summary: "Bakers hear everything. Be charming, buy bread." },
-        npc_edith: { affinity: 0.1, summary: "The old woman's eyes miss nothing. Caution." },
-        npc_tomas: { affinity: 0.0, summary: "The assistant looks at him too long." },
-        player:    { affinity: 0.0, summary: "Unknown quantity. Could be useful. Could be trouble." },
-      },
-      bakerySpot: { x: 10, y: 9 },
-      locations: { market: { x: 21, y: 17 }, park: { x: 11, y: 21 } } },
-    { id: "npc_ren", name: "Ren", role: "odd-jobber",
-      traits: ["restless", "light-fingered", "fiercely loyal"], pronoun: "she",
-      wants: "excitement, and Silas's approval",
-      goal: "prove she can run a job alone",
-      gang: true, cred: 2, homeSpot: { x: 32, y: 26 }, riskAppetite: 0.75,
-      secret: "she is the Mudlarks' lieutenant and the best pickpocket in town",
-      home: "building_hideout", workplace: null,
-      anchors: REN_ANCHORS, coins: 5, inventory: ["dice"],
-      relationships: {
-        npc_silas: { affinity: 0.7, summary: "He took her in. She'd walk into fire for him." },
-        npc_pip:   { affinity: 0.5, summary: "Little brother she never asked for." },
-        npc_bram:  { affinity: -0.4, summary: "The constable's eyes follow her. Keep moving." },
-        npc_mara:  { affinity: 0.1, summary: "The baker talks too much. Useful, sometimes." },
-        npc_edith: { affinity: 0.2, summary: "The old lady slipped her a bun once. Confusing." },
-        npc_tomas: { affinity: 0.0, summary: "Quiet ones are the ones to watch." },
-        player:    { affinity: 0.0, summary: "New mark? New problem? Undecided." },
-      },
-      bakerySpot: { x: 10, y: 9 },
-      locations: { market: { x: 17, y: 16 }, park: { x: 14, y: 23 } } },
-    { id: "npc_pip", name: "Pip", role: "errand boy",
-      traits: ["jumpy", "eager", "soft-hearted"], pronoun: "he",
-      wants: "to belong somewhere, and maybe to stop feeling guilty",
-      goal: "figure out whether crew life is really for him",
-      gang: true, cred: 1, homeSpot: { x: 34, y: 26 }, riskAppetite: 0.2,
-      secret: "he is the Mudlarks' lookout, and he's not sure his heart is in it",
-      home: "building_hideout", workplace: null,
-      anchors: PIP_ANCHORS, coins: 3, inventory: ["slingshot"],
-      relationships: {
-        npc_silas: { affinity: 0.5, summary: "The closest thing to family. Scary, sometimes." },
-        npc_ren:   { affinity: 0.6, summary: "She looks out for him. He'd never admit needing it." },
-        npc_edith: { affinity: 0.5, summary: "She saves him the crusty end bits. He'd hate her knowing what he does." },
-        npc_mara:  { affinity: 0.4, summary: "The bakery smells like the life he maybe wants." },
-        npc_bram:  { affinity: -0.2, summary: "The constable nods at him like he KNOWS." },
-        npc_tomas: { affinity: 0.2, summary: "Tomas said he had good hands for honest work once." },
-        player:    { affinity: 0.1, summary: "New person! Exciting. Suspicious. Both." },
-      },
-      bakerySpot: { x: 11, y: 9 },
-      locations: { market: { x: 22, y: 18 }, park: { x: 13, y: 22 } } },
-  ];
-
-  function createNPC(def) {
-    const bakery = BUILDINGS[0];
-    const home = BUILDINGS.find((b) => b.id === def.home);
-    return {
-      // static sheet (plan §6 agent schema)
-      id: def.id, name: def.name, role: def.role,
-      traits: def.traits.slice(), pronoun: def.pronoun,
-      wants: def.wants, goal: def.goal, secret: def.secret || null,
-      isOfficer: !!def.isOfficer, gang: !!def.gang,
-      coins: def.coins ?? 12, // simple economy (Phase 8)
-      hunger: def.hunger ?? 25, hungerFlagged: false, // needs (Phase 9)
-      home: def.home, workplace: def.workplace,
-      schedule_anchors: def.anchors.map(([t, a]) => [t, a]),
-      defaultAnchors: def.anchors,
-      relationships: JSON.parse(JSON.stringify(def.relationships)),
-      inventory: def.inventory.slice(),
-      // crime & law runtime (Phase 5)
-      cred: def.cred || 0, gangRank: null, jailedUntil: null,
-      lastTheftDay: 0, lastReleaseDay: 0, pursuit: null,
-      riskAppetite: def.riskAppetite ?? 0.5, // how boldly a gang member steals
-      // business consequences (Phase 7)
-      noticedShutDay: 0, consideredTheftDay: 0,
-      // memory stream (plan §6 memory schema objects)
-      memories: [], perceptionCooldowns: {}, lastActivityKey: null,
-      // planning (Phase 3) + reflection (Phase 7)
-      current_plan: def.anchors.map((a) => a.slice()),
-      needsPlan: false, lastPlanDay: 0, planFailures: 0,
-      needsReflection: false, importanceSinceReflection: 0, reflectionFailures: 0, lastReflectionDay: 0,
-      pendingInterrupt: null, lastReplanAt: null,
-      conversation: [],
-      // runtime
-      x: (def.homeSpot || home.door).x, y: (def.homeSpot || home.door).y, dir: "down",
-      path: null, pathKey: null, talking: false,
-      station: null, stationLabel: null, currentTarget: null,
-      stationOffset: def.stationOffset || 0,
-      lastPurchaseDay: 0,
-      speed: 3.2, // tiles per real second (scaled by timeScale)
-      locations: {
-        home:   def.homeSpot || (def.home === "building_station"
-          ? { x: 29, y: 17 } // Bram lives at his desk, practically
-          : { x: home.door.x, y: home.door.y }),
-        bakery: def.workplace === bakery.id
-          ? { x: bakery.workstations.counter.stand.x, y: bakery.workstations.counter.stand.y }
-          : (def.bakerySpot || { x: 10, y: 9 }),
-        market: def.locations.market,
-        park:   def.locations.park,
-      },
-    };
-  }
-
-  function activityAt(npc, minutes) {
-    const plan = npc.current_plan || MARA_ANCHORS;
-    let cur = plan[plan.length - 1]; // pre-dawn = still asleep
-    for (const a of plan) if (hm(a[0]) <= minutes) cur = a;
-    return { activity: cur[1], place: cur[2], label: cur[3] };
-  }
-
-  // In-bakery micro-routine: deterministic workstation rotation so her
-  // behavior is explainable and testable (legibility pillar).
-  const STATION_ROTATION = ["counter", "oven", "counter", "knead", "counter", "shelf"];
-  function stationFor(activity, absMin) {
-    if (activity === "open_shop") return "oven"; // morning batch
-    return STATION_ROTATION[Math.floor(absMin / 40) % STATION_ROTATION.length];
-  }
-
-  // ---- Fable 5: planning + dialogue (plan §3.5, §3.7, §7) --------------
-  // The LLM provider is injected like the embedder: the browser wires the
-  // Anthropic API when a key is configured; tests wire a mock; the default
-  // is none and the sim keeps running on the fallback schedule.
-  const REPLAN_THRESHOLD = 7;      // importance that warrants a re-plan
-  const REFLECTION_THRESHOLD = 40; // summed importance that triggers a reflection
-  // Needs (Phase 9): hunger 0-100 rises with time; bread satisfies it, so the
-  // whole economy — bakery, employment, arrests that shut the shop — has teeth.
-  const HUNGER_RATE = 4.5;         // points per in-game hour (~fully hungry in a day)
-  const HUNGER_EAT_AT = 55;        // eat bread from your bag once this hungry
-  const HUNGER_STARVING = 85;      // no bread + this hungry = a real problem
-  const HUNGER_PER_LOAF = 50;      // a loaf sets you right
-  const REPLAN_COOLDOWN_MIN = 120; // sim minutes between re-plan calls
-  const PLACES = ["home", "bakery", "market", "park"];
-
-  function setLLM(state, fn) { state.llm = fn; }
-
-  // Shared persona block for every prompt: personality, wants, goals —
-  // and secrets/duties, so each character plays their real dynamics.
-  function personaLines(npc) {
-    let s = `Traits: ${npc.traits.join(", ")}. Wants: ${npc.wants}. Long-term goal: ${npc.goal}.`;
-    if (npc.gang)
-      s += `\nSecret — never reveal it casually: ${npc.secret}. Current standing: ${npc.gangRank} of ${GANG_NAME}. Publicly you are just a ${npc.role}.`;
-    if (npc.isOfficer)
-      s += `\nYou are the law in this town: patrol, notice things, take reports seriously.`;
-    return s;
-  }
-  function wantedNames(state) {
-    return state.crimeLog
-      .filter((c) => c.reported && c.arrestDay === null)
-      .map((c) => byId(state, c.culprit).name);
-  }
-
-  async function callFable5(state, req) {
-    if (!state.llm) return null;
-    state.modelCalls.fable5++;
-    return state.llm(req); // { system, prompt, maxTokens } -> Promise<string|null>
-  }
-
-  // Prompt construction discipline (plan §7): (a) static sheet,
-  // (b) retrieved memories, (c) tight output-format instruction — terse
-  // and structured so parsing is unit-testable.
-  function buildPlanningPrompt(state, npc, { reason = null, retrieved = [] } = {}) {
-    const workNote = npc.workplace
-      ? `${npc.name} works at the bakery (open 07:00-19:00), but attendance is entirely ${npc.pronoun === "he" ? "his" : "her"} own choice — this is a life, not a shift roster.`
-      : `${npc.name} is retired — ${npc.pronoun === "he" ? "his" : "her"} time is entirely ${npc.pronoun === "he" ? "his" : "her"} own.`;
-    const system =
-`You decide how ${npc.name}, a ${npc.role} in a small town, spends the day.
-This is an open-ended life simulation: nothing is scripted and nothing is mandatory. ${workNote}
-They may work, skip a day, linger at the park, visit the bakery or market, call on a friend, or stay home. Follow what the personality, memories and relationships suggest, and let days vary naturally — routines are tendencies, not rules.
-${personaLines(npc)}
-Reply with ONLY a JSON array, no prose, no code fences.
-Each entry: ["HH:MM","activity_id","place","short label"].
-Rules: 3 to 8 entries, strictly chronological; first entry between 05:00 and 10:00; last entry has activity_id "sleep" at home no earlier than 20:00; place must be one of home|bakery|market|park; activity_id is snake_case; labels under 60 characters.`;
-    const mems = retrieved.map((r) =>
-      `- [imp ${r.memory.importance}] (${r.memory.timestamp}) ${r.memory.text}`).join("\n") || "- (none yet)";
-    const rel = Object.entries(npc.relationships)
-      .map(([k, v]) => `${k}: affinity ${v.affinity} — ${v.summary}`).join("\n");
-    const wanted = npc.isOfficer && wantedNames(state).length
-      ? `\nActive cases — bring in: ${wantedNames(state).join(", ")}.` : "";
-    const hungerNote = npc.hunger >= HUNGER_STARVING
-      ? `\nYou are famished (hunger ${Math.round(npc.hunger)}/100) and have no bread — getting food should come first.`
-      : npc.hunger >= HUNGER_EAT_AT
-        ? `\nYou're getting hungry (hunger ${Math.round(npc.hunger)}/100); a trip to the bakery for bread wouldn't hurt.`
-        : "";
-    const coinNote = `\nYou have ${npc.coins} coins (bread costs ${BREAD_PRICE}).`;
-    const prompt =
-`Day ${state.clock.day}${reason ? `, ${fmtClock(state.clock.minutes)} — adjust the rest of today's plan. Reason: ${reason}` : ""}.${wanted}${hungerNote}${coinNote}
-Notable memories:
-${mems}
-Relationships:
-${rel}
-Yesterday's plan (vary from it if the mood or memories suggest):
-${JSON.stringify(npc.current_plan)}
-Typical rhythm, for reference only — NOT a requirement:
-${JSON.stringify(npc.defaultAnchors)}`;
-    return { system, prompt };
-  }
-
-  function validatePlan(text) {
-    if (typeof text !== "string") return null;
-    const m = text.match(/\[[\s\S]*\]/); // tolerate prose/fences around the array
-    if (!m) return null;
-    let plan;
-    try { plan = JSON.parse(m[0]); } catch { return null; }
-    if (!Array.isArray(plan) || plan.length < 3 || plan.length > 8) return null;
-    let prev = -1;
-    for (const e of plan) {
-      if (!Array.isArray(e) || e.length !== 4) return null;
-      const [t, act, place, label] = e;
-      if (typeof t !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(t)) return null;
-      const min = hm(t);
-      if (min <= prev) return null;
-      prev = min;
-      if (typeof act !== "string" || !/^[a-z][a-z0-9_]{1,29}$/.test(act)) return null;
-      if (!PLACES.includes(place)) return null;
-      if (typeof label !== "string" || !label.length || label.length > 60) return null;
-    }
-    const first = plan[0], last = plan[plan.length - 1];
-    if (hm(first[0]) < hm("05:00") || hm(first[0]) > hm("10:00")) return null;
-    if (last[1] !== "sleep" || last[2] !== "home" || hm(last[0]) < hm("20:00")) return null;
-    return plan;
-  }
-
-  async function generatePlan(state, npc, { reason = null } = {}) {
-    npc.lastPlanDay = state.clock.day; // set up front so a slow call can't double-fire
-    let queryVec = null;
-    try { queryVec = await embedText(state, "planning my day"); } catch {}
-    const retrieved = retrieveMemories(state, npc,
-      { queryVec, N: 8, weights: { recency: 1, importance: 2, relevance: 1 } });
-    const { system, prompt } = buildPlanningPrompt(state, npc, { reason, retrieved });
-    try {
-      const text = await callFable5(state, { system, prompt, maxTokens: 400 });
-      const plan = validatePlan(text);
-      if (!plan) { npc.planFailures++; return null; } // keep the previous plan
-      npc.current_plan = plan;
-      addMemory(state, npc, "plan",
-        `Planned the day: ${plan.map((p) => `${p[0]} ${p[3]}`).join("; ")}.`,
-        { importance: 3 });
-      return plan;
-    } catch { npc.planFailures++; return null; }
-  }
-
-  // ---- Reflection (plan §3.4): synthesize memories into higher-level
-  // insights that get stored back and compound over time. This is what
-  // turns raw events into evolving opinions — "Bram keeps turning up
-  // wherever Silas goes" — and it can rewrite relationship summaries.
-  function buildReflectionPrompt(state, npc, retrieved) {
-    const system =
-`You are the inner voice of ${npc.name}, a ${npc.role} in a small town.
-${personaLines(npc)}
-Look back over recent events and draw 1-3 higher-level insights — patterns, changing feelings about people, shifts in what you want. Be specific and in-character; each insight is something ${npc.name} now believes, not a summary of events.
-Respond with ONLY JSON, no code fences: {"insights":["...","..."],"effects":[...]}
-Use "effects" ONLY for a genuine change of heart this reflection produces (an opinion that has really shifted, a new goal). Most reflections: "effects":[]. Same effect vocabulary as conversations:
-{"type":"affinity","who":"${npc.name}","toward":"<name or player>","delta":<-0.3..0.3>,"summary":"<new one-line opinion>"}
-{"type":"goal","who":"${npc.name}","goal":"<revised long-term goal>"}`;
-    const mems = retrieved.map((r) => `- (${r.memory.timestamp}) [${r.memory.type}] ${r.memory.text}`).join("\n");
-    const rel = Object.entries(npc.relationships)
-      .map(([k, v]) => `${k}: affinity ${v.affinity} — ${v.summary}`).join("\n");
-    const prompt =
-`Day ${state.clock.day}, ${fmtClock(state.clock.minutes)}.
-What's been on your mind lately:
-${mems}
-How you currently see people:
-${rel}`;
-    return { system, prompt };
-  }
-
-  async function generateReflection(state, npc) {
-    npc.needsReflection = false;
-    npc.importanceSinceReflection = 0;
-    npc.lastReflectionDay = state.clock.day;
-    let queryVec = null;
-    try { queryVec = await embedText(state, `what matters to ${npc.name} lately`); } catch {}
-    // Reflection leans on importance + recency, not query relevance
-    const retrieved = retrieveMemories(state, npc,
-      { queryVec, N: 12, weights: { recency: 1.2, importance: 2, relevance: 0.5 } });
-    const { system, prompt } = buildReflectionPrompt(state, npc, retrieved);
-    try {
-      const raw = await callFable5(state, { system, prompt, maxTokens: 300 });
-      const m = String(raw || "").match(/\{[\s\S]*\}/);
-      if (!m) { npc.reflectionFailures++; return null; }
-      const o = JSON.parse(m[0]);
-      const insights = Array.isArray(o.insights) ? o.insights.filter((s) => typeof s === "string" && s.trim()) : [];
-      if (!insights.length) { npc.reflectionFailures++; return null; }
-      for (const ins of insights.slice(0, 3))
-        addMemory(state, npc, "reflection", ins.trim().slice(0, 160), { importance: 6 });
-      const applied = applyEffects(state, o.effects, new Set([npc.id])); // only the reflector changes
-      return { insights, applied };
-    } catch { npc.reflectionFailures++; return null; }
-  }
-
-  // Consume a pending interruption if it clears the re-plan cooldown.
-  function takeInterrupt(state, npc) {
-    const mem = npc.pendingInterrupt;
-    if (!mem) return null;
-    npc.pendingInterrupt = null;
-    const now = absMinutes(state.clock);
-    if (npc.lastReplanAt !== null && now - npc.lastReplanAt < REPLAN_COOLDOWN_MIN) return null;
-    npc.lastReplanAt = now;
-    return mem;
-  }
-
-  // ---- Dialogue effects (Phase 6): conversations change the world --------
-  // The model decides WHAT happens; this interpreter is only the physics.
-  // Anything the vocabulary covers can happen — hire the player as deputy,
-  // quit the gang mid-chat, hand over the stolen purse, swear a grudge.
-  const EFFECTS_SPEC =
-`Respond with ONLY JSON, no code fences: {"line":"<your spoken line>","effects":[...]}
-"effects" changes the world. Include an effect ONLY when this exchange genuinely causes it (a gift handed over, an oath, a hiring or firing, a betrayal); most turns: "effects":[]
-Available effects (refer to people by name, or "player"):
-{"type":"give_item","from":"...","to":"...","item":"..."} — item must be something the giver carries
-{"type":"set_role","who":"...","role":"..."} — hirings, firings, promotions (e.g. the player agreeing to become the constable's deputy)
-{"type":"join_faction","who":"...","faction":"police"} — or "mudlarks"
-{"type":"leave_faction","who":"..."}
-{"type":"affinity","who":"...","toward":"...","delta":0.2,"summary":"<new one-line opinion>"} — delta between -0.3 and 0.3
-{"type":"goal","who":"...","goal":"<new long-term goal>"}
-{"type":"pay","from":"...","to":"...","coins":5} — transfer coins the payer actually has
-{"type":"hire","who":"...","workplace":"bakery","role":"baker's apprentice"} — give someone a real job at the bakery; they'll work the counter and the shop opens because of them
-{"type":"fire","who":"..."} — remove someone's job
-{"type":"memory","who":"...","text":"<something worth remembering>","importance":5}
-{"type":"plan_now","who":"...","reason":"<why they should rethink today's plan>"}`;
-
-  function resolveActor(state, ref) {
-    if (typeof ref !== "string") return null;
-    const r = ref.trim().toLowerCase();
-    if (r === "player" || r === "the player") return { player: true };
-    const npc = state.npcs.find((n) => n.id === r || n.name.toLowerCase() === r);
-    return npc ? { npc } : null;
-  }
-  const actorId = (a) => (a.player ? "player" : a.npc.id);
-  const actorName = (a) => (a.player ? "the player" : a.npc.name);
-  const actorInv = (state, a) => (a.player ? state.player.inventory : a.npc.inventory);
-
-  function applyEffects(state, effects, allowedIds) {
-    const applied = [];
-    if (!Array.isArray(effects)) return applied;
-    for (const e of effects.slice(0, 4)) {
-      try {
-        if (!e || typeof e.type !== "string") continue;
-        const who = resolveActor(state, e.who ?? e.from);
-        if (!who || !allowedIds.has(actorId(who))) continue;
-        switch (e.type) {
-          case "give_item": {
-            const to = resolveActor(state, e.to);
-            if (!to || !allowedIds.has(actorId(to)) || typeof e.item !== "string") break;
-            const item = e.item.trim().toLowerCase().replace(/\s+/g, "_").slice(0, 30);
-            const inv = actorInv(state, who);
-            const idx = inv.indexOf(item);
-            if (idx < 0) break; // can't give what you don't carry
-            inv.splice(idx, 1);
-            actorInv(state, to).push(item);
-            if (to.npc) addMemory(state, to.npc, "observation",
-              `${actorName(who)} gave me ${item.replace(/_/g, " ")}.`);
-            if (who.npc) addMemory(state, who.npc, "observation",
-              `Gave my ${item.replace(/_/g, " ")} to ${actorName(to)}.`);
-            applied.push(`${item.replace(/_/g, " ")}: ${actorName(who)} → ${actorName(to)}`);
-            break;
-          }
-          case "set_role": {
-            if (typeof e.role !== "string" || !e.role.trim()) break;
-            const role = e.role.trim().slice(0, 48);
-            if (who.player) state.player.role = role; else who.npc.role = role;
-            applied.push(`${actorName(who)} is now: ${role}`);
-            break;
-          }
-          case "join_faction": {
-            if (e.faction !== "police" && e.faction !== "mudlarks") break;
-            if (who.player) { state.player.faction = e.faction; }
-            else if (e.faction === "police") {
-              if (who.npc.gang) { who.npc.gang = false; refreshGangRanks(state, `${who.npc.name} went straight`); }
-              who.npc.isOfficer = true;
-              addMemory(state, who.npc, "reflection", "I joined the police. New life, new rules.", { importance: 9 });
-            } else {
-              who.npc.isOfficer = false;
-              who.npc.gang = true;
-              who.npc.cred = Math.min(0, ...gangMembers(state).map((n) => n.cred)) - 1;
-              addMemory(state, who.npc, "reflection", `I'm running with ${GANG_NAME} now.`, { importance: 9 });
-              refreshGangRanks(state, `${who.npc.name} joined the crew`);
-            }
-            applied.push(`${actorName(who)} joined the ${e.faction === "police" ? "police" : GANG_NAME}`);
-            break;
-          }
-          case "leave_faction": {
-            if (who.player) { state.player.faction = null; applied.push("the player walked away from their faction"); break; }
-            if (who.npc.gang) {
-              who.npc.gang = false;
-              addMemory(state, who.npc, "reflection", `I'm done with ${GANG_NAME}. Out.`, { importance: 9 });
-              refreshGangRanks(state, `${who.npc.name} walked away from the crew`);
-              applied.push(`${who.npc.name} left ${GANG_NAME}`);
-            } else if (who.npc.isOfficer) {
-              who.npc.isOfficer = false;
-              addMemory(state, who.npc, "reflection", "I turned in the badge.", { importance: 9 });
-              applied.push(`${who.npc.name} turned in the badge`);
-            }
-            break;
-          }
-          case "affinity": {
-            if (!who.npc) break;
-            const toward = resolveActor(state, e.toward);
-            if (!toward) break;
-            const key = actorId(toward);
-            const rel = who.npc.relationships[key] || (who.npc.relationships[key] = { affinity: 0, summary: "" });
-            const delta = Math.max(-0.3, Math.min(0.3, Number(e.delta) || 0));
-            rel.affinity = Math.max(-1, Math.min(1, +(rel.affinity + delta).toFixed(2)));
-            if (typeof e.summary === "string" && e.summary.trim()) rel.summary = e.summary.trim().slice(0, 90);
-            applied.push(`${who.npc.name}'s opinion of ${actorName(toward)} shifted ${delta >= 0 ? "+" : ""}${delta}`);
-            break;
-          }
-          case "goal": {
-            if (!who.npc || typeof e.goal !== "string" || !e.goal.trim()) break;
-            who.npc.goal = e.goal.trim().slice(0, 90);
-            applied.push(`${who.npc.name} has a new goal: ${who.npc.goal}`);
-            break;
-          }
-          case "pay": {
-            const to = resolveActor(state, e.to);
-            if (!to || !allowedIds.has(actorId(to))) break;
-            const payer = who.player ? state.player : who.npc;
-            const payee = to.player ? state.player : to.npc;
-            const amt = Math.max(0, Math.floor(Number(e.coins) || 0));
-            if (amt <= 0 || (payer.coins || 0) < amt) break; // can't pay what you don't have
-            payer.coins -= amt; payee.coins = (payee.coins || 0) + amt;
-            if (who.npc) addMemory(state, who.npc, "observation", `Paid ${amt} coins to ${actorName(to)}.`);
-            if (to.npc) addMemory(state, to.npc, "observation", `${actorName(who)} paid me ${amt} coins.`);
-            applied.push(`${amt} coins: ${actorName(who)} → ${actorName(to)}`);
-            break;
-          }
-          case "hire": {
-            // Only the bakery is a runnable business for now.
-            const wp = (e.workplace || "").toLowerCase().includes("baker") ? BUILDINGS[0].id : null;
-            if (!wp) break;
-            const role = (typeof e.role === "string" && e.role.trim()) ? e.role.trim().slice(0, 48) : "baker's apprentice";
-            if (who.player) { state.player.workplace = wp; state.player.role = role; }
-            else {
-              // leaving the crew for honest work quietly reshuffles the gang
-              if (who.npc.gang) { who.npc.gang = false; refreshGangRanks(state, `${who.npc.name} took a job`); }
-              who.npc.workplace = wp; who.npc.role = role;
-              who.npc.needsPlan = true; // rethink the day around the new job
-              addMemory(state, who.npc, "reflection", `I've got honest work at the bakery now — ${role}.`, { importance: 8 });
-            }
-            applied.push(`${actorName(who)} was hired at the bakery as ${role}`);
-            break;
-          }
-          case "fire": {
-            if (who.player) { if (state.player.workplace) { state.player.workplace = null; applied.push("the player lost their job"); } break; }
-            if (who.npc.workplace) {
-              who.npc.workplace = null;
-              addMemory(state, who.npc, "reflection", "Lost my place at the bakery. Back to figuring things out.", { importance: 8 });
-              applied.push(`${who.npc.name} lost their job`);
-            }
-            break;
-          }
-          case "memory": {
-            if (!who.npc || typeof e.text !== "string" || !e.text.trim()) break;
-            addMemory(state, who.npc, "observation", e.text.trim().slice(0, 140),
-              { importance: Math.max(1, Math.min(9, Number(e.importance) || 5)) });
-            applied.push(`${who.npc.name} will remember that`);
-            break;
-          }
-          case "plan_now": {
-            if (!who.npc) break;
-            who.npc.needsPlan = true;
-            applied.push(`${who.npc.name} is rethinking the day`);
-            break;
-          }
-        }
-      } catch { /* a malformed effect never breaks the sim */ }
-    }
-    return applied;
-  }
-
-  function parseDialogueResponse(raw) {
-    if (!raw) return null;
-    const m = String(raw).match(/\{[\s\S]*\}/);
-    if (m) {
-      try {
-        const o = JSON.parse(m[0]);
-        if (typeof o.line === "string" && o.line.trim())
-          return { line: o.line.trim().slice(0, 300), effects: Array.isArray(o.effects) ? o.effects : [] };
-      } catch { /* fall through to plain text */ }
-    }
-    const line = String(raw).trim().replace(/^["']+|["']+$/g, "").split("\n")[0].slice(0, 300);
-    return line ? { line, effects: [] } : null;
-  }
-
-  function playerSheet(state) {
-    const p = state.player;
-    const job = p.workplace === BUILDINGS[0].id ? ", works at the bakery" : "";
-    return `The player is a ${p.role}${p.faction ? `, sworn to the ${p.faction === "police" ? "police" : GANG_NAME}` : ""}${job}, has ${p.coins} coins${p.inventory.length ? `, carrying ${p.inventory.map((i) => i.replace(/_/g, " ")).join(", ")}` : ""}.`;
-  }
-
-  function buildDialoguePrompt(state, npc, retrieved, turns, playerText) {
-    const system =
-`You are ${npc.name}, a ${npc.role} in a small pixel-art town.
-${personaLines(npc)}
-Stay in character; your line is spoken dialogue (under 35 words), no narration.
-Nothing is scripted here: if the conversation earns it, real things can happen — deals, gifts, hirings, betrayals.
-${EFFECTS_SPEC}`;
-    const mems = retrieved.map((r) => `- (${r.memory.timestamp}) ${r.memory.text}`).join("\n")
-      || "- (nothing memorable yet)";
-    const rel = npc.relationships.player;
-    const convo = turns.slice(-6).map((t) => `${t.speaker}: ${t.text}`).join("\n");
-    const prompt =
-`Time: day ${state.clock.day}, ${fmtClock(state.clock.minutes)} — you are ${npc.stationLabel || npc.activity.label}.
-${playerSheet(state)}
-You have ${npc.coins} coins and carry: ${npc.inventory.map((i) => i.replace(/_/g, " ")).join(", ") || "nothing"}.
-Your relevant memories:
-${mems}
-Relationship with the player: affinity ${rel.affinity} — ${rel.summary}
-Conversation so far:
-${convo ? convo + "\n" : ""}Player: ${playerText}
-${npc.name}:`;
-    return { system, prompt };
-  }
-
-  async function dialogueTurn(state, npc, playerText) {
-    playerText = String(playerText).trim().slice(0, 200);
-    if (!playerText) return null;
-    let queryVec = null;
-    try { queryVec = await embedText(state, playerText); } catch {}
-    const retrieved = retrieveMemories(state, npc, { queryVec, N: 8 });
-    const { system, prompt } = buildDialoguePrompt(state, npc, retrieved, npc.conversation, playerText);
-    const raw = await callFable5(state, { system, prompt, maxTokens: 250 });
-    const parsed = parseDialogueResponse(raw);
-    if (!parsed) return null;
-    const applied = applyEffects(state, parsed.effects, new Set([npc.id, "player"]));
-    npc.conversation.push({ speaker: "Player", text: playerText }, { speaker: npc.name, text: parsed.line });
-    // The exchange itself becomes a memory; its heuristic importance can
-    // trip the interruption threshold (e.g. the player reports a theft).
-    addMemory(state, npc, "dialogue", `The player said: "${playerText}" I replied: "${parsed.line}"`);
-    return { line: parsed.line, retrieved, applied };
-  }
-
-  // ---- NPC-to-NPC conversations (Phase 4) --------------------------------
-  // When two NPCs end up near each other, they may chat — content is
-  // entirely model-decided. Budget guards: one conversation at a time,
-  // a per-pair cooldown, and a fixed turn cap.
-  const NPC_CONVO_COOLDOWN_MIN = 180;
-  const NPC_CONVO_MAX_TURNS = 4;
-  const NPC_CONVO_RADIUS = 2.6; // adjacent bakery stations are 2.24 apart
-
-  function findConvoPair(state) {
-    if (!state.llm || state.activeConvo) return null;
-    const now = absMinutes(state.clock);
-    for (let i = 0; i < state.npcs.length; i++)
-      for (let j = i + 1; j < state.npcs.length; j++) {
-        const a = state.npcs[i], b = state.npcs[j];
-        if (a.talking || b.talking) continue;
-        if (a.jailedUntil || b.jailedUntil) continue;
-        if (!a.activity || !b.activity) continue;
-        if (a.activity.activity === "sleep" || b.activity.activity === "sleep") continue;
-        if (Math.hypot(a.x - b.x, a.y - b.y) > NPC_CONVO_RADIUS) continue;
-        const key = `${a.id}|${b.id}`;
-        if (now - (state.convoCooldowns[key] ?? -Infinity) < NPC_CONVO_COOLDOWN_MIN) continue;
-        state.convoCooldowns[key] = now;
-        return [a, b];
-      }
-    return null;
-  }
-
-  async function npcLine(state, speaker, listener, turns) {
-    let queryVec = null;
-    try { queryVec = await embedText(state, `talking with ${listener.name}`); } catch {}
-    const retrieved = retrieveMemories(state, speaker, { queryVec, N: 6 });
-    const rel = speaker.relationships[listener.id]
-      || { affinity: 0, summary: "They barely know each other." };
-    const system =
-`You are ${speaker.name}, a ${speaker.role} in a small pixel-art town.
-${personaLines(speaker)}
-Stay in character; your line is spoken dialogue (under 30 words), no narration.
-Nothing is scripted: if the conversation earns it, real things can happen between you two.
-${EFFECTS_SPEC}`;
-    const mems = retrieved.map((r) => `- (${r.memory.timestamp}) ${r.memory.text}`).join("\n")
-      || "- (nothing memorable yet)";
-    const convo = turns.map((t) => `${t.speaker}: ${t.text}`).join("\n");
-    const prompt =
-`Time: day ${state.clock.day}, ${fmtClock(state.clock.minutes)} — you are ${speaker.stationLabel || speaker.activity.label}.
-You're chatting with ${listener.name}, the ${listener.role}.
-You have ${speaker.coins} coins and carry: ${speaker.inventory.map((i) => i.replace(/_/g, " ")).join(", ") || "nothing"}.
-Your relevant memories:
-${mems}
-Your relationship with ${listener.name}: affinity ${rel.affinity} — ${rel.summary}
-${convo ? `Conversation so far:\n${convo}\n` : `You speak first — open naturally.\n`}${speaker.name}:`;
-    const raw = await callFable5(state, { system, prompt, maxTokens: 220 });
-    const parsed = parseDialogueResponse(raw);
-    if (!parsed) return null;
-    const applied = applyEffects(state, parsed.effects, new Set([speaker.id, listener.id]));
-    return { line: parsed.line.slice(0, 240), applied };
-  }
-
-  // Rumor mechanic (Phase 9): `from` tells `to` their most notable recent
-  // firsthand news that `to` doesn't already know — so town knowledge
-  // genuinely spreads through conversation, not just co-presence.
-  const RUMOR_KEYWORDS = /\b(arrest|cell|theft|took|stole|purse|shut|hired|constable|market|gone|pinched|reported)\b/i;
-  function spreadRumor(state, from, to) {
-    const now = absMinutes(state.clock);
-    // Strip any "heard from X:" prefix so the CORE fact is what's compared —
-    // otherwise the same news re-spreads under a new wrapper each time.
-    const gist = (t) => t.toLowerCase().replace(/^heard from [a-z]+:\s*/, "").replace(/[^a-z ]/g, "").slice(0, 40);
-    const known = new Set(to.memories.map((m) => gist(m.text)));
-    const candidate = from.memories
-      .filter((m) => (m.type === "observation" || m.type === "reflection")
-        && m.importance >= 6 && now - m.ts <= 1440
-        && !m.text.startsWith("Heard from") && RUMOR_KEYWORDS.test(m.text)
-        && !known.has(gist(m.text)))
-      .sort((x, y) => y.importance - x.importance)[0];
-    if (!candidate) return null;
-    addMemory(state, to, "observation",
-      `Heard from ${from.name}: ${candidate.text}`,
-      { importance: Math.max(4, candidate.importance - 1) });
-    return candidate;
-  }
-
-  async function runNpcConversation(state, a, b, { maxTurns = NPC_CONVO_MAX_TURNS, onLine = null } = {}) {
-    state.activeConvo = { a: a.id, b: b.id, lines: [] };
-    a.talking = true; b.talking = true;
-    a.dir = b.x < a.x ? "left" : b.x > a.x ? "right" : b.y < a.y ? "up" : "down";
-    b.dir = a.x < b.x ? "left" : a.x > b.x ? "right" : a.y < b.y ? "up" : "down";
-    const turns = [];
-    try {
-      let speaker = a, listener = b;
-      for (let t = 0; t < maxTurns; t++) {
-        const result = await npcLine(state, speaker, listener, turns);
-        if (!result) break;
-        turns.push({ speaker: speaker.name, text: result.line });
-        state.activeConvo.lines.push({ id: speaker.id, name: speaker.name, text: result.line });
-        if (onLine) onLine(speaker, result.line, result.applied);
-        [speaker, listener] = [listener, speaker];
-      }
-      if (turns.length) {
-        // One summary memory per participant — heuristic importance means a
-        // juicy exchange can trip the other's re-plan (gossip propagation).
-        const summary = turns.map((t) => `${t.speaker}: "${t.text}"`).join(" ");
-        addMemory(state, a, "dialogue", `Chatted with ${b.name}. ${summary}`);
-        addMemory(state, b, "dialogue", `Chatted with ${a.name}. ${summary}`);
-        // News travels: each swaps their juiciest recent firsthand fact, so
-        // an arrest or a shut shop reaches people who never saw it.
-        spreadRumor(state, a, b);
-        spreadRumor(state, b, a);
-      }
-    } finally {
-      a.talking = false; b.talking = false;
-      state.activeConvo = null;
-    }
-    return turns;
-  }
-
-  // ---- Crime & law (Phase 5) --------------------------------------------
-  // A deterministic cause-and-effect chain the AI layer then reacts to:
-  // theft -> victim + witnesses remember -> a witness near the constable
-  // reports it -> culprit is wanted -> pursuit on sight -> arrest -> a day
-  // in the cell -> gang hierarchy reshuffles (street cred ordering, and an
-  // arrest drops you to the bottom). Every step writes high-importance
-  // memories, so plans, conversations, and gossip all bend around it.
-  const GANG_NAME = "the Mudlarks";
-  const RANK_NAMES = ["leader", "lieutenant", "lookout"];
-  const OFFICER_BLOCK_RADIUS = 6;  // no thefts with the law this close
-  const ARREST_RADIUS = 1.6;
-  const PURSUIT_RADIUS = 9;
-  const JAIL_MINUTES = 1440;       // one full day in the cell
-
-  const byId = (state, id) => state.npcs.find((n) => n.id === id);
-  const gangMembers = (state) => state.npcs.filter((n) => n.gang);
-
-  function refreshGangRanks(state, reason) {
-    const free = gangMembers(state).filter((n) => !n.jailedUntil).sort((a, b) => b.cred - a.cred);
-    for (const n of gangMembers(state)) {
-      const rank = n.jailedUntil ? "locked up"
-        : RANK_NAMES[Math.min(free.indexOf(n), RANK_NAMES.length - 1)];
-      if (rank !== n.gangRank) {
-        const old = n.gangRank;
-        n.gangRank = rank;
-        if (old && !n.jailedUntil)
-          addMemory(state, n, "reflection",
-            `Crew shake-up — ${reason}. I'm the ${rank} of ${GANG_NAME} now.`, { importance: 8 });
-      }
-    }
-  }
-
-  function maybeCommitTheft(state, npc) {
-    if (!npc.gang || npc.jailedUntil) return;
-    if (state.lastCrimeDay === state.clock.day || npc.lastTheftDay === state.clock.day) return;
-    // fresh out of the cell: lie low for a couple of days
-    if (npc.lastReleaseDay && state.clock.day - npc.lastReleaseDay < 2) return;
-    const min = state.clock.minutes;
-    if (min < hm("09:00") || min > hm("18:00")) return;
-    if (Math.hypot(npc.x - npc.locations.market.x, npc.y - npc.locations.market.y) > 1) return;
-    if (state.npcs.some((o) => o.isOfficer && Math.hypot(o.x - npc.x, o.y - npc.y) <= OFFICER_BLOCK_RADIUS)) return;
-    // a player who has joined the police counts as law on the street
-    if (state.player.faction === "police" &&
-        Math.hypot(state.player.x - npc.x, state.player.y - npc.y) <= OFFICER_BLOCK_RADIUS) return;
-    // needs a mark AND crowd cover: at least two civilians in reach
-    const civs = state.npcs
-      .filter((o) => !o.gang && !o.isOfficer && Math.hypot(o.x - npc.x, o.y - npc.y) <= PERCEPTION_RADIUS)
-      .sort((a, b) => Math.hypot(a.x - npc.x, a.y - npc.y) - Math.hypot(b.x - npc.x, b.y - npc.y));
-    if (civs.length < 2) return;
-    // Only CONSIDER a theft once per market visit; whether it actually
-    // happens is a roll against nerve (risk appetite) — so different runs
-    // and different crew members produce different crime waves.
-    if (npc.consideredTheftDay === state.clock.day) return;
-    npc.consideredTheftDay = state.clock.day;
-    if (state.rng() > npc.riskAppetite) {
-      addMemory(state, npc, "observation", "Sized up the market crowd but the moment didn't feel right. Left it.");
-      return;
-    }
-    // Pick a mark and what to lift — a bit of variety in the loot.
-    const victim = civs[Math.floor(state.rng() * civs.length)];
-    const witnesses = civs.filter((c) => c !== victim);
-    const loot = ["coin purse", "silver ring", "pocket watch", "loaf", "kerchief"][Math.floor(state.rng() * 5)];
-    const lootItem = loot.replace(/\s+/g, "_");
-    state.lastCrimeDay = state.clock.day;
-    npc.lastTheftDay = state.clock.day;
-    state.crimeLog.push({
-      id: `crime_${state.crimeLog.length + 1}`, day: state.clock.day, ts: absMinutes(state.clock),
-      culprit: npc.id, victim: victim.id, witnesses: witnesses.map((w) => w.id), loot,
-      reported: false, reportedDay: null, arrestDay: null, releaseDay: null,
-    });
-    npc.inventory.push(lootItem);
-    // The victim loses the actual item if they had it
-    const vIdx = victim.inventory.indexOf(lootItem);
-    if (vIdx >= 0) victim.inventory.splice(vIdx, 1);
-    // A coin purse holds actual coins — real economic damage.
-    if (loot === "coin purse") {
-      const taken = Math.min(victim.coins || 0, 4 + Math.floor(state.rng() * 6));
-      victim.coins = (victim.coins || 0) - taken;
-      npc.coins = (npc.coins || 0) + taken;
-      if (taken > 0) addMemory(state, npc, "observation", `The purse had ${taken} coins in it. Not a bad morning.`);
-    }
-    addMemory(state, npc, "observation",
-      `Lifted ${victim.name}'s ${loot} in the market crowd. Clean work.`, { importance: 8 });
-    addMemory(state, victim, "observation",
-      `My ${loot} is gone — someone took it right off me in the market crowd!`, { importance: 8 });
-    for (const w of witnesses)
-      addMemory(state, w, "observation",
-        `Saw ${npc.name} slip ${victim.name}'s ${loot} away in the market crowd!`, { importance: 9 });
-  }
-
-  function arrest(state, officer, culprit, crime) {
-    crime.arrestDay = state.clock.day;
-    culprit.jailedUntil = absMinutes(state.clock) + JAIL_MINUTES;
-    culprit.talking = false; culprit.needsPlan = false; culprit.pendingInterrupt = null;
-    culprit.path = null; culprit.pathKey = null;
-    // an arrest drops you below everyone on the crew
-    culprit.cred = Math.min(...gangMembers(state).map((n) => n.cred)) - 1;
-    officer.pursuit = null;
-    addMemory(state, officer, "observation",
-      `Arrested ${culprit.name} for the market theft and marched ${culprit.pronoun === "he" ? "him" : "her"} to the cell.`,
-      { importance: 9 });
-    addMemory(state, culprit, "observation",
-      `${officer.name} clapped me in the station cell for the ${crime.loot || "market"} job. A full day locked up.`,
-      { importance: 9 });
-    for (const o of state.npcs)
-      if (o !== officer && o !== culprit && Math.hypot(o.x - culprit.x, o.y - culprit.y) <= 5)
-        addMemory(state, o, "observation",
-          `Watched ${officer.name} march ${culprit.name} off to the station.`, { importance: 8 });
-    refreshGangRanks(state, `${culprit.name} got pinched`);
-  }
-
-  function updateLaw(state, officer) {
-    // Witnesses close to the constable report unreported crimes
-    for (const crime of state.crimeLog) {
-      if (crime.reported) continue;
-      for (const wid of crime.witnesses) {
-        const w = byId(state, wid);
-        if (!w || Math.hypot(w.x - officer.x, w.y - officer.y) > 3) continue;
-        crime.reported = true; crime.reportedDay = state.clock.day;
-        const culprit = byId(state, crime.culprit);
-        addMemory(state, w, "dialogue",
-          `Told ${officer.name} what I saw — ${culprit.name} took ${byId(state, crime.victim).name}'s ${crime.loot || "goods"} at the market.`, { importance: 6 });
-        addMemory(state, officer, "dialogue",
-          `${w.name} reported the market theft: ${culprit.name} is the thief. Time to bring ${culprit.pronoun === "he" ? "him" : "her"} in.`,
-          { importance: 9 });
-        break;
-      }
-    }
-    // Pursue and arrest wanted culprits on sight
-    officer.pursuit = null;
-    for (const crime of state.crimeLog) {
-      if (!crime.reported || crime.arrestDay !== null) continue;
-      const culprit = byId(state, crime.culprit);
-      if (!culprit || culprit.jailedUntil) continue;
-      const d = Math.hypot(culprit.x - officer.x, culprit.y - officer.y);
-      if (d <= PURSUIT_RADIUS) {
-        officer.pursuit = culprit.id;
-        if (d <= ARREST_RADIUS) arrest(state, officer, culprit, crime);
-        break;
-      }
-    }
-  }
-
-  function maybeRelease(state, npc) {
-    if (!npc.jailedUntil || absMinutes(state.clock) < npc.jailedUntil) return;
-    npc.jailedUntil = null;
-    npc.needsPlan = true;
-    npc.lastReleaseDay = state.clock.day;
-    const crime = state.crimeLog.find((c) => c.culprit === npc.id && c.arrestDay !== null && c.releaseDay === null);
-    if (crime) crime.releaseDay = state.clock.day;
-    addMemory(state, npc, "observation",
-      "Out of the cell. A day behind bars, and everyone in town saw the arrest.", { importance: 8 });
-    refreshGangRanks(state, `${npc.name} got out of the cell`);
-  }
-
-  // ---- Movement / collision -------------------------------------------
-  function isSolidAt(map, x, y) {
-    const tx = Math.floor(x), ty = Math.floor(y);
-    if (tx < 0 || ty < 0 || tx >= MAP_W || ty >= MAP_H) return true;
-    return SOLID.has(map[ty][tx]);
-  }
-
-  // Axis-separated slide for the player; hitbox is a small box at the feet.
-  // When a move is blocked but the center of the current tile column/row
-  // would clear (a 1-tile doorway), nudge toward that center instead —
-  // otherwise doorways require pixel-perfect alignment.
-  function moveActor(map, actor, dx, dy) {
-    const HW = 0.22, HH = 0.2;
-    const clear = (x, y) =>
-      !isSolidAt(map, x - HW, y - HH) && !isSolidAt(map, x + HW, y - HH) &&
-      !isSolidAt(map, x - HW, y + HH) && !isSolidAt(map, x + HW, y + HH);
-    if (dx !== 0) {
-      if (clear(actor.x + dx, actor.y)) actor.x += dx;
-      else {
-        const cy = Math.floor(actor.y) + 0.5;
-        if (Math.abs(cy - actor.y) > 1e-3 && clear(actor.x + dx, cy))
-          actor.y += Math.sign(cy - actor.y) * Math.min(Math.abs(dx), Math.abs(cy - actor.y));
-      }
-    }
-    if (dy !== 0) {
-      if (clear(actor.x, actor.y + dy)) actor.y += dy;
-      else {
-        const cx = Math.floor(actor.x) + 0.5;
-        if (Math.abs(cx - actor.x) > 1e-3 && clear(cx, actor.y + dy))
-          actor.x += Math.sign(cx - actor.x) * Math.min(Math.abs(dy), Math.abs(cx - actor.x));
-      }
-    }
-  }
-
-  function updateNPC(state, npc, dtReal) {
-    // Jail overrides everything: sit in the cell until the sentence ends
-    maybeRelease(state, npc);
-    if (npc.jailedUntil) {
-      npc.activity = { activity: "jailed", place: "home", label: "locked in the cell" };
-      npc.station = null; npc.stationLabel = null;
-      npc.currentTarget = STATION().cell;
-      moveAlongPath(state, npc, STATION().cell, dtReal);
-      return;
-    }
-
-    const act = activityAt(npc, state.clock.minutes);
-    npc.activity = act;
-    perceive(state, npc);
-    if (npc.gang) maybeCommitTheft(state, npc);
-    if (npc.isOfficer) updateLaw(state, npc);
-
-    // The constable drops his route to chase a wanted culprit on sight
-    if (npc.isOfficer && npc.pursuit) {
-      const culprit = byId(state, npc.pursuit);
-      if (culprit) {
-        npc.stationLabel = `chasing ${culprit.name}!`;
-        npc.currentTarget = { x: Math.round(culprit.x), y: Math.round(culprit.y) };
-        moveAlongPath(state, npc, npc.currentTarget, dtReal);
-        return;
-      }
-    }
-
-    // Resolve the movement target: staff rotate bakery workstations
-    // (offset per NPC so colleagues don't stack), visitors take the
-    // customer spot in front of the counter, everyone else heads to the
-    // place's fixed spot.
-    let target;
-    const bakery = BUILDINGS[0];
-    if (act.place === "bakery" && npc.workplace === bakery.id) {
-      const name = stationFor(act.activity, absMinutes(state.clock) + npc.stationOffset * 40);
-      const ws = bakery.workstations[name];
-      target = ws.stand;
-      npc.stationLabel = ws.label;
-      if (npc.station !== name) {
-        npc.station = name;
-        // Only log the oven session once they're actually in the bakery;
-        // each batch restocks the counter with real loaves
-        if (name === "oven" && Math.hypot(npc.x - target.x, npc.y - target.y) < 4) {
-          addMemory(state, npc, "observation", "Put a fresh batch of loaves in the oven.");
-          while (bakeryBreadCount(state) < 4)
-            spawnItem(state, "bread_loaf", bakeryBreadCount(state) % 2 ? 11 : 9, 8);
-        }
-      }
-    } else {
-      npc.station = null; npc.stationLabel = null;
-      target = npc.locations[act.place] || npc.locations.home;
-      if (act.place === "bakery") maybeBuyBread(state, npc);
-    }
-    npc.currentTarget = target;
-    moveAlongPath(state, npc, target, dtReal);
-  }
-
-  function moveAlongPath(state, npc, target, dtReal) {
-    if (npc.talking) { npc.moving = false; return; }
-    const distToTarget = Math.hypot(npc.x - target.x, npc.y - target.y);
-    if (distToTarget < 0.1) { npc.path = null; npc.moving = false; return; }
-
-    const pk = `${target.x},${target.y}`;
-    if (!npc.path || npc.pathKey !== pk) {
-      npc.path = findPath(state.map, Math.round(npc.x), Math.round(npc.y), target.x, target.y);
-      npc.pathKey = pk;
-    }
-    if (!npc.path || !npc.path.length) { npc.moving = false; return; }
-
-    let step = npc.speed * dtReal * state.timeScale;
-    npc.moving = step > 0;
-    while (step > 0 && npc.path.length) {
-      const wp = npc.path[0];
-      const dx = wp.x - npc.x, dy = wp.y - npc.y;
-      const d = Math.hypot(dx, dy);
-      if (d < 1e-4) { npc.path.shift(); continue; }
-      if (Math.abs(dx) > Math.abs(dy)) npc.dir = dx > 0 ? "right" : "left";
-      else npc.dir = dy > 0 ? "down" : "up";
-      const mv = Math.min(step, d);
-      npc.x += (dx / d) * mv; npc.y += (dy / d) * mv;
-      step -= mv;
-      if (mv >= d) npc.path.shift();
-    }
-  }
-
-  // ---- State + tick ----------------------------------------------------
-  // Seedable RNG (Phase 7) so runs genuinely diverge but tests stay
-  // reproducible. `createState(seed)` fixes the world's luck.
-  function createState(seed = (Math.random() * 2 ** 32) >>> 0) {
-    const rng = mulberry32(seed >>> 0);
-    const state = {
-      seed, rng,
-      map: buildMap(),
-      buildings: BUILDINGS,
-      clock: { day: 1, minutes: hm("06:50") },
-      timeScale: 1,
-      player: { x: 19, y: 20, dir: "down", moving: false, speed: 4.2,
-                role: "newcomer", faction: null, inventory: [], coins: 15, workplace: null },
-      npcs: NPC_DEFS.map(createNPC),
-      // Physical items lying in the world (Phase 6)
-      worldItems: [], itemCounter: 1,
-      // NPC-to-NPC conversation bookkeeping (Phase 4)
-      activeConvo: null, convoCooldowns: {},
-      // Crime & law (Phase 5)
-      crimeLog: [], lastCrimeDay: 0,
-      // Memory infrastructure (Phase 2) + LLM provider (Phase 3)
-      memCounter: 1, embedQueue: [], embedder: null, llm: null,
-      // Cost-ceiling instrumentation (plan §8): fable5 stays ZERO until
-      // Phase 3; embeddings stays zero unless an embedder is configured,
-      // and even then only per write-batch / per retrieval query — never
-      // per tick. Anything that makes a model call must increment these
-      // so the headless harness can catch regressions.
-      modelCalls: { fable5: 0, embeddings: 0 },
-    };
-    refreshGangRanks(state, "day one"); // silent initial ranking (old rank is null)
-    // Seed the world with physical goods
-    spawnItem(state, "bread_loaf", 9, 8); spawnItem(state, "bread_loaf", 11, 8); // bakery counter
-    spawnItem(state, "apple", 16, 16); spawnItem(state, "cloth", 22, 16);        // market stalls
-    spawnItem(state, "flowers", 13, 22);                                          // by the park path
-    return state;
-  }
-
-  // ---- Physical items (Phase 6) -----------------------------------------
-  function spawnItem(state, kind, x, y) {
-    const it = { id: `item_${state.itemCounter++}`, kind, x, y };
-    state.worldItems.push(it);
-    return it;
-  }
-  function takeWorldItem(state, x, y, radius = 1.6) {
-    let best = -1, bestD = radius;
-    state.worldItems.forEach((it, i) => {
-      const d = Math.hypot(it.x - x, it.y - y);
-      if (d <= bestD) { best = i; bestD = d; }
-    });
-    if (best < 0) return null;
-    return state.worldItems.splice(best, 1)[0];
-  }
-  // Player pickup — grabbing off the bakery counter under staff eyes is
-  // remembered (no scripted punishment; the AI decides what it means).
-  function pickupNearestItem(state) {
-    const p = state.player;
-    const it = takeWorldItem(state, p.x, p.y);
-    if (!it) return null;
-    p.inventory.push(it.kind);
-    if (insideBuilding(BUILDINGS[0], it.x, it.y))
-      for (const n of state.npcs)
-        if (n.workplace === BUILDINGS[0].id && Math.hypot(n.x - it.x, n.y - it.y) <= 5)
-          addMemory(state, n, "observation",
-            `The player took ${it.kind.replace(/_/g, " ")} straight off the counter without paying!`,
-            { importance: 8 });
-    return it;
-  }
-  function bakeryBreadCount(state) {
-    return state.worldItems.filter((it) =>
-      it.kind === "bread_loaf" && insideBuilding(BUILDINGS[0], it.x, it.y)).length;
-  }
-
-  // Hunger rises with time; eating a carried loaf sets you right; being
-  // famished with an empty bag is a real, plan-bending problem (Phase 9).
-  function updateHunger(state, npc, gameMinutes) {
-    if (npc.jailedUntil) return; // fed in the cell
-    npc.hunger = Math.min(100, (npc.hunger || 0) + (gameMinutes / 60) * HUNGER_RATE);
-    if (npc.hunger >= HUNGER_EAT_AT) {
-      const idx = npc.inventory.indexOf("bread_loaf");
-      if (idx >= 0) {
-        npc.inventory.splice(idx, 1);
-        npc.hunger = Math.max(0, npc.hunger - HUNGER_PER_LOAF);
-        npc.hungerFlagged = false;
-        addMemory(state, npc, "observation", "Ate a loaf of bread. Much better.", { importance: 2 });
-        return;
-      }
-      // A baker at work never starves — flour, an oven, endless bread.
-      if (npc.workplace === BUILDINGS[0].id && insideBuilding(BUILDINGS[0], npc.x, npc.y)) {
-        takeWorldItem(state, 10, 8, 3); // eat a counter loaf if there's one
-        npc.hunger = Math.max(0, npc.hunger - HUNGER_PER_LOAF);
-        npc.hungerFlagged = false;
-        addMemory(state, npc, "observation", "Ate one of my own loaves. Perks of the job.", { importance: 2 });
-        return;
-      }
-    }
-    if (npc.hunger >= HUNGER_STARVING && !npc.hungerFlagged) {
-      npc.hungerFlagged = true;
-      addMemory(state, npc, "observation",
-        "I'm famished and have no bread — I need to get to the bakery before I'm no use to anyone.",
-        { importance: 7 });
-    }
-  }
-
-  function tick(state, dtReal) {
-    const c = state.clock;
-    const gameMin = dtReal * (1440 / DAY_REAL_SECONDS) * state.timeScale;
-    c.minutes += gameMin;
-    while (c.minutes >= 1440) { c.minutes -= 1440; c.day += 1; }
-    for (const npc of state.npcs) {
-      // Daily planning trigger (plan §3.5): one Fable 5 call per NPC per
-      // in-game morning. The flag is consumed by the planning pump.
-      // Jailed NPCs don't plan; they replan on release.
-      if (!npc.jailedUntil && c.minutes >= hm("06:00") && npc.lastPlanDay !== c.day)
-        npc.needsPlan = true;
-      updateHunger(state, npc, gameMin);
-      updateNPC(state, npc, dtReal);
-    }
-  }
-
-  return {
-    TILE, MAP_W, MAP_H, DAY_REAL_SECONDS, T, SOLID, BUILDINGS, MARKET_SPOT, PARK_SPOTS,
-    PERCEPTION_RADIUS, PERCEPTION_COOLDOWN_MIN, NPC_SIGHTING_COOLDOWN_MIN, EMBED_BATCH,
-    REPLAN_THRESHOLD, REPLAN_COOLDOWN_MIN, NPC_CONVO_COOLDOWN_MIN, NPC_CONVO_MAX_TURNS,
-    buildMap, findPath, hm, fmtClock, activityAt, createState, tick, moveActor, isSolidAt,
-    insideBuilding, isOpen,
-    absMinutes, fmtTimestamp, scoreImportance, addMemory, cosineSim,
-    setEmbedder, embedText, processEmbedQueue, retrieveMemories,
-    setLLM, buildPlanningPrompt, validatePlan, generatePlan, takeInterrupt,
-    buildDialoguePrompt, dialogueTurn, findConvoPair, runNpcConversation,
-    refreshGangRanks, wantedNames, GANG_NAME, STATION,
-    spawnItem, takeWorldItem, pickupNearestItem, bakeryBreadCount,
-    parseDialogueResponse, applyEffects, playerSheet,
-    buildReflectionPrompt, generateReflection, bakeryOnDuty, bakeryStaff,
-    REFLECTION_THRESHOLD, BREAD_PRICE, updateHunger, spreadRumor,
-    HUNGER_EAT_AT, HUNGER_STARVING, HUNGER_RATE,
-  };
-})();
-if (typeof module !== "undefined") module.exports = SIM;
-</script>
-
-<!-- ================================================================
-     BROWSER LAYER — renderer, input, UI. Not loaded headless.
-     ================================================================ -->
 <script>
-(() => {
-  const { TILE, MAP_W, MAP_H, T } = SIM;
-  const state = SIM.createState();
-  let selNpcIdx = 0;                       // NPC shown in the memory panel
-  const selNpc = () => state.npcs[selNpcIdx];
-  let talkTarget = null;                   // NPC the player is talking to
-  const bubbles = new Map();               // npc.id -> {text, until} speech bubbles
+'use strict';
+const $=id=>document.getElementById(id);
+const cv=$('game'),ctx=cv.getContext('2d');
+const TILE=16,CH=256,SMP=4,CN=CH/SMP,DAY=420,REGROW=600,LAT=26000;
+const TAU=Math.PI*2,clamp=(v,a,b)=>v<a?a:v>b?b:v;
+let seed=1,W=0,H=0,S=1,DPR=1;
 
-  // ---- Persistence (plan §2: localStorage for solo play) -----------------
-  // Embeddings are stored as base64 Float32 to keep ~600 memories inside
-  // the localStorage quota.
-  const SAVE_KEY = "townsim.save.v2";
-  const API_KEY_KEY = "townsim.openai_key";
-  const ANTHROPIC_KEY_KEY = "townsim.anthropic_key";
-  const vecEnc = (v) => {
-    const u = new Uint8Array(new Float32Array(v).buffer);
-    let s = "";
-    for (let i = 0; i < u.length; i += 4096) s += String.fromCharCode(...u.subarray(i, i + 4096));
-    return btoa(s);
-  };
-  const vecDec = (s) => {
-    const bin = atob(s);
-    const u = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
-    return Array.from(new Float32Array(u.buffer));
-  };
-  function saveGame() {
-    try {
-      const npcs = {};
-      for (const n of state.npcs) {
-        npcs[n.id] = {
-          relationships: n.relationships,
-          perceptionCooldowns: n.perceptionCooldowns,
-          current_plan: n.current_plan, lastPlanDay: n.lastPlanDay,
-          lastReplanAt: n.lastReplanAt, lastPurchaseDay: n.lastPurchaseDay,
-          planFailures: n.planFailures, inventory: n.inventory,
-          cred: n.cred, gangRank: n.gangRank, jailedUntil: n.jailedUntil,
-          lastTheftDay: n.lastTheftDay, lastReleaseDay: n.lastReleaseDay,
-          role: n.role, goal: n.goal, gang: n.gang, isOfficer: n.isOfficer,
-          coins: n.coins, workplace: n.workplace, hunger: n.hunger,
-          importanceSinceReflection: n.importanceSinceReflection,
-          lastReflectionDay: n.lastReflectionDay, relationships2: undefined,
-          memories: n.memories.map((m) =>
-            ({ ...m, embedding: m.embedding ? vecEnc(m.embedding) : null })),
-        };
-      }
-      localStorage.setItem(SAVE_KEY, JSON.stringify({
-        v: 9, clock: state.clock, memCounter: state.memCounter, seed: state.seed,
-        player: { x: state.player.x, y: state.player.y,
-                  role: state.player.role, faction: state.player.faction,
-                  inventory: state.player.inventory,
-                  coins: state.player.coins, workplace: state.player.workplace },
-        convoCooldowns: state.convoCooldowns,
-        crimeLog: state.crimeLog, lastCrimeDay: state.lastCrimeDay,
-        worldItems: state.worldItems, itemCounter: state.itemCounter,
-        npcs,
-      }));
-    } catch (e) { console.warn("save failed", e); }
-  }
-  function loadGame() {
-    try {
-      const raw = localStorage.getItem(SAVE_KEY);
-      if (!raw) return;
-      const s = JSON.parse(raw);
-      if (s.v !== 9) return; // older saves start fresh
-      state.clock = s.clock; state.memCounter = s.memCounter || 1;
-      state.player.x = s.player.x; state.player.y = s.player.y;
-      if (s.player.role) state.player.role = s.player.role;
-      if (s.player.faction !== undefined) state.player.faction = s.player.faction;
-      if (s.player.inventory) state.player.inventory = s.player.inventory;
-      if (s.player.coins !== undefined) state.player.coins = s.player.coins;
-      if (s.player.workplace !== undefined) state.player.workplace = s.player.workplace;
-      state.convoCooldowns = s.convoCooldowns || {};
-      state.crimeLog = s.crimeLog || [];
-      state.lastCrimeDay = s.lastCrimeDay || 0;
-      if (s.worldItems) state.worldItems = s.worldItems;
-      if (s.itemCounter) state.itemCounter = s.itemCounter;
-      for (const n of state.npcs) {
-        const d = s.npcs[n.id];
-        if (!d) continue;
-        n.relationships = d.relationships;
-        n.perceptionCooldowns = d.perceptionCooldowns || {};
-        if (d.current_plan) n.current_plan = d.current_plan;
-        if (d.lastPlanDay) n.lastPlanDay = d.lastPlanDay;
-        if (d.lastReplanAt !== undefined) n.lastReplanAt = d.lastReplanAt;
-        if (d.lastPurchaseDay) n.lastPurchaseDay = d.lastPurchaseDay;
-        if (d.planFailures) n.planFailures = d.planFailures;
-        if (d.inventory) n.inventory = d.inventory;
-        if (d.cred !== undefined) n.cred = d.cred;
-        if (d.gangRank !== undefined) n.gangRank = d.gangRank;
-        if (d.jailedUntil !== undefined) n.jailedUntil = d.jailedUntil;
-        if (d.lastTheftDay) n.lastTheftDay = d.lastTheftDay;
-        if (d.lastReleaseDay) n.lastReleaseDay = d.lastReleaseDay;
-        if (d.role) n.role = d.role;
-        if (d.goal) n.goal = d.goal;
-        if (d.gang !== undefined) n.gang = d.gang;
-        if (d.isOfficer !== undefined) n.isOfficer = d.isOfficer;
-        if (d.coins !== undefined) n.coins = d.coins;
-        if (d.workplace !== undefined) n.workplace = d.workplace;
-        if (d.hunger !== undefined) n.hunger = d.hunger;
-        if (d.importanceSinceReflection) n.importanceSinceReflection = d.importanceSinceReflection;
-        if (d.lastReflectionDay) n.lastReflectionDay = d.lastReflectionDay;
-        n.memories = d.memories.map((m) =>
-          ({ ...m, embedding: m.embedding ? vecDec(m.embedding) : null }));
-        state.embedQueue.push(...n.memories.filter((m) => !m.embedding));
-        // Snap to the scheduled place; mark the current activity as seen so
-        // loading doesn't fabricate a transition memory.
-        const act = SIM.activityAt(n, state.clock.minutes);
-        n.lastActivityKey = act.activity;
-        const loc = n.locations[act.place] || n.locations.home;
-        n.x = loc.x; n.y = loc.y;
-      }
-    } catch (e) { console.warn("load failed", e); }
-  }
-  loadGame();
-  setInterval(saveGame, 30000);
-  addEventListener("pagehide", saveGame);
-  document.addEventListener("visibilitychange", () => { if (document.hidden) saveGame(); });
+/* ---------- noise ---------- */
+function h2(x,y,s){let n=Math.imul(x|0,374761393)^Math.imul(y|0,668265263)^Math.imul((s+seed)|0,1274126177);
+  n=Math.imul(n^(n>>>13),1274126177);n^=n>>>16;return(n>>>0)/4294967296}
+function vn(x,y,s){const xi=Math.floor(x),yi=Math.floor(y);let fx=x-xi,fy=y-yi;fx=fx*fx*(3-2*fx);fy=fy*fy*(3-2*fy);
+  const a=h2(xi,yi,s),b=h2(xi+1,yi,s),c=h2(xi,yi+1,s),d=h2(xi+1,yi+1,s);return a+(b-a)*fx+(c-a)*fy+(a-b-c+d)*fx*fy}
+function fbm(x,y,s,o){let a=0,amp=.5,f=1,n=0;for(let i=0;i<o;i++){a+=vn(x*f,y*f,s+i*7)*amp;n+=amp;amp*=.5;f*=2.03}return a/n}
 
-  // ---- Embeddings: OpenAI provider + background queue pump ---------------
-  function makeOpenAIEmbedder(key) {
-    return async (texts) => {
-      const res = await fetch("https://api.openai.com/v1/embeddings", {
-        method: "POST",
-        headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ model: "text-embedding-3-small", input: texts }),
-      });
-      if (!res.ok) throw new Error(`OpenAI embeddings HTTP ${res.status}`);
-      const data = (await res.json()).data;
-      return data.sort((a, b) => a.index - b.index).map((d) => d.embedding);
-    };
+/* ---------- terrain ---------- */
+// 0 deep 1 shallow 2 sand 3 meadow 4 forest 5 taiga 6 snow 7 savanna 8 desert 9 jungle 10 rock
+const COL=[[43,93,134],[79,147,176],[227,211,160],[143,191,106],[95,154,85],[74,125,92],[238,242,243],[201,191,110],[226,192,124],[63,143,79],[154,150,140]];
+const NAMES=['Open water','Shallows','Shore','Meadow','Woodland','Pinewood','Snowfield','Savanna','Desert','Jungle','Highlands'];
+const T={type:0,t:0,e:0};
+function terrain(x,y){
+  const e=fbm(x/950,y/950,1,5);
+  let t=.55+y/LAT*.5+(fbm(x/3000,y/3000,20,3)-.5)*.9-Math.max(0,e-.6);
+  T.e=e;T.t=t;
+  if(e<.43)return T.type=0;
+  if(e<.47)return T.type=1;
+  const rv=Math.abs(fbm(x/1200,y/1200,50,3)-.5);
+  if(rv<.011&&e<.66)return T.type=1;
+  if(e>.69)return T.type=t<.3?6:10;
+  if(e<.484||rv<.016)return T.type=t<.2?6:2;
+  const m=fbm(x/1400,y/1400,30,4);
+  if(t<.24)return T.type=6;
+  if(t<.42)return T.type=5;
+  if(t<.68)return T.type=m<.5?3:4;
+  return T.type=m<.42?8:m<.55?7:9;
+}
+const chunks=new Map();
+function getChunk(cx,cy){
+  const k=cx+','+cy;let c=chunks.get(k);if(c)return c;
+  c=document.createElement('canvas');c.width=c.height=CN;
+  const g=c.getContext('2d'),im=g.createImageData(CN,CN),d=im.data;
+  for(let j=0;j<CN;j++)for(let i=0;i<CN;i++){
+    const x=cx*CH+(i+.5)*SMP,y=cy*CH+(j+.5)*SMP,ty=terrain(x,y),c0=COL[ty];
+    let sh=1;
+    if(ty<2)sh=.8+clamp((T.e-.3)/.17,0,1)*.25;
+    else sh=.94+Math.floor(vn(x/26,y/26,77)*3)*.045;
+    const p=(j*CN+i)*4;d[p]=c0[0]*sh;d[p+1]=c0[1]*sh;d[p+2]=c0[2]*sh;d[p+3]=255;
   }
-  if (localStorage.getItem(API_KEY_KEY))
-    SIM.setEmbedder(state, makeOpenAIEmbedder(localStorage.getItem(API_KEY_KEY)));
-  setInterval(async () => {
-    if (!state.embedder || !state.embedQueue.length) return;
-    try { await SIM.processEmbedQueue(state); } catch (e) { console.warn(e.message); }
-  }, 4000);
+  g.putImageData(im,0,0);
+  if(chunks.size>260)chunks.clear();
+  chunks.set(k,c);return c;
+}
 
-  // ---- Fable 5 via the Anthropic API (Phase 3) ----------------------------
-  // Direct-from-browser call with the user's own key (never committed).
-  // Fable 5 notes: thinking is always on (omit the param), no sampling
-  // params, and safety classifiers can return stop_reason "refusal" — we
-  // opt into the server-side fallback to claude-opus-4-8 so a false
-  // positive doesn't leave an NPC speechless.
-  function makeAnthropicLLM(key) {
-    return async ({ system, prompt, maxTokens }) => {
-      const res = await fetch("https://api.anthropic.com/v1/messages", {
-        method: "POST",
-        headers: {
-          "x-api-key": key,
-          "anthropic-version": "2023-06-01",
-          "content-type": "application/json",
-          "anthropic-dangerous-direct-browser-access": "true",
-          "anthropic-beta": "server-side-fallback-2026-06-01",
-        },
-        body: JSON.stringify({
-          model: "claude-fable-5",
-          max_tokens: maxTokens ?? 300,
-          fallbacks: [{ model: "claude-opus-4-8" }],
-          output_config: { effort: "low" }, // cheap loop, expensive voice — keep the voice snappy
-          system,
-          messages: [{ role: "user", content: prompt }],
-        }),
-      });
-      if (!res.ok) throw new Error(`Anthropic HTTP ${res.status}`);
-      const data = await res.json();
-      if (data.stop_reason === "refusal") return null; // whole fallback chain declined
-      return data.content.filter((b) => b.type === "text").map((b) => b.text).join("").trim();
-    };
-  }
-  // OpenAI can also power the voice layer (plan §10 open decision): same
-  // injected interface, chat-completions under the hood.
-  function makeOpenAILLM(key) {
-    return async ({ system, prompt, maxTokens }) => {
-      const res = await fetch("https://api.openai.com/v1/chat/completions", {
-        method: "POST",
-        headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-        body: JSON.stringify({
-          model: "gpt-4o-mini",
-          max_tokens: maxTokens ?? 300,
-          messages: [{ role: "system", content: system }, { role: "user", content: prompt }],
-        }),
-      });
-      if (!res.ok) throw new Error(`OpenAI HTTP ${res.status}`);
-      const data = await res.json();
-      return (data.choices?.[0]?.message?.content || "").trim();
-    };
-  }
-
-  const PROVIDER_KEY = "townsim.llm_provider"; // auto | anthropic | openai
-  function applyLLMProvider() {
-    const pref = localStorage.getItem(PROVIDER_KEY) || "auto";
-    const ak = localStorage.getItem(ANTHROPIC_KEY_KEY);
-    const ok = localStorage.getItem(API_KEY_KEY);
-    let provider = null, name = "none";
-    if ((pref === "anthropic" || pref === "auto") && ak) { provider = makeAnthropicLLM(ak); name = "Fable 5"; }
-    else if ((pref === "openai" || pref === "auto") && ok) { provider = makeOpenAILLM(ok); name = "OpenAI gpt-4o-mini"; }
-    SIM.setLLM(state, provider);
-    state.llmName = provider ? name : null;
-  }
-  applyLLMProvider();
-
-  // Cognition pump: daily plans each morning, escalated re-plans on
-  // high-importance interruptions (plan §3.5-3.6), and reflection when
-  // enough has piled up (plan §3.4). One Fable 5 call per tick, staggered.
-  let planningInFlight = false;
-  setInterval(async () => {
-    if (!state.llm || planningInFlight) return;
-    let job = null;
-    for (const n of state.npcs) {
-      if (n.jailedUntil) continue;
-      if (n.needsPlan) { job = { kind: "plan", npc: n }; break; }
-      const interrupt = SIM.takeInterrupt(state, n);
-      if (interrupt) { job = { kind: "plan", npc: n, reason: interrupt.text }; break; }
-      if (n.needsReflection) { job = { kind: "reflect", npc: n }; break; }
+/* ---------- world objects ---------- */
+// per-biome spawn tables: [kind, chance]
+const SPAWN=[
+ [['wave',.03]],
+ [['reed',.04],['wave',.03]],
+ [['palm',.018,.6],['stone',.02],['stick',.012]],
+ [['oak',.03],['bush',.02],['stick',.014],['stone',.012],['fiber',.04],['flower',.07],['tuft',.1]],
+ [['oak',.22],['bush',.03],['stick',.03],['stone',.012],['tuft',.08]],
+ [['pine',.24],['stick',.03],['stone',.02],['boulder',.01],['tuft',.05]],
+ [['spine',.07],['boulder',.015],['stone',.012],['stick',.008]],
+ [['acacia',.035],['fiber',.05],['stone',.012],['stick',.012],['tuft',.12]],
+ [['cactus',.02],['stone',.015],['boulder',.01],['stick',.005]],
+ [['jungle',.26],['bush',.04],['stick',.03],['fiber',.03]],
+ [['boulder',.08],['stone',.05],['stick',.006]]];
+const TREES={oak:1,pine:1,spine:1,palm:1,acacia:1,jungle:1};
+const SOLID={oak:5,pine:5,spine:5,palm:4,acacia:5,jungle:5,cactus:4,boulder:8,bench:9};
+const PICK={stick:['branch',1,'Pick up branch'],stone:['stone',1,'Pick up stone'],fiber:['fiber',1,'Gather fiber'],reed:['fiber',2,'Cut reeds']};
+let mods=new Map(),placed=[],objCache=new Map(),shaken=new Map();
+function tileObj(tx,ty){
+  const r0=h2(tx,ty,101),x=tx*TILE+3+h2(tx,ty,102)*10,y=ty*TILE+3+h2(tx,ty,103)*10;
+  const type=terrain(x,y),tab=SPAWN[type];let acc=0;
+  for(const [k,p,minT] of tab){acc+=p;if(r0<acc){
+    if(minT&&T.t<minT)return null;
+    const key=tx+','+ty,o={k,x,y,key,s:.85+h2(tx,ty,104)*.45,h:h2(tx,ty,105)};
+    const m=mods.get(key);
+    if(m!==undefined){
+      if(m===-1){o.k='stump';return o}
+      if(clock-m<REGROW){if(k==='bush'){o.bare=1;return o}return null}
+      mods.delete(key);
     }
-    if (!job) return;
-    planningInFlight = true;
-    try {
-      if (job.kind === "plan") { job.npc.needsPlan = false; await SIM.generatePlan(state, job.npc, { reason: job.reason }); }
-      else {
-        const r = await SIM.generateReflection(state, job.npc);
-        if (r) { toast(`${job.npc.name} reflects: ${r.insights[0]}`); (r.applied || []).forEach(toast); }
-      }
-    }
-    catch (e) { console.warn("cognition failed:", e.message); }
-    finally { planningInFlight = false; renderMemPanel(); }
-  }, 3000);
+    return o}}
+  return null;
+}
+function objChunk(cx,cy){
+  const k=cx+','+cy;let a=objCache.get(k);if(a)return a;a=[];
+  const n=CH/TILE;for(let j=0;j<n;j++)for(let i=0;i<n;i++){const o=tileObj(cx*n+i,cy*n+j);if(o)a.push(o)}
+  if(objCache.size>200)objCache.clear();
+  objCache.set(k,a);return a;
+}
+function dirty(o){objCache.delete(Math.floor(o.x/CH)+','+Math.floor(o.y/CH))}
+function eachNear(x,y,r,fn){
+  const a=Math.floor((x-r)/CH),b=Math.floor((x+r)/CH),c=Math.floor((y-r)/CH),d=Math.floor((y+r)/CH);
+  for(let cy=c;cy<=d;cy++)for(let cx=a;cx<=b;cx++)for(const o of objChunk(cx,cy))fn(o);
+  for(const o of placed)fn(o);
+}
 
-  // Conversation pump: when two NPCs meet, they may chat (model-decided
-  // content; sim-core enforces pair cooldowns and one convo at a time).
-  setInterval(async () => {
-    const pair = SIM.findConvoPair(state);
-    if (!pair) return;
-    try {
-      await SIM.runNpcConversation(state, pair[0], pair[1], {
-        onLine: (speaker, line, applied) => {
-          bubbles.set(speaker.id, { text: line, until: performance.now() + 5200 });
-          (applied || []).forEach(toast);
-          renderMemPanel();
-        },
-      });
-    } catch (e) { console.warn("npc conversation failed:", e.message); }
-  }, 2500);
+/* ---------- state ---------- */
+let P,st,inv,clock,home,fish=null,alive=true,started=false,rain=0,hit={key:'',t:0};
+const fx=[];let keys={},joy=null,invDirty=true,actSig='',acts=[];
+const ITEMS={branch:['Branch','#8a5a2b'],stone:['Stone','#9a968c'],fiber:['Fiber','#b9b24a'],wood:['Wood','#b07a3f'],
+  berry:['Berries','#c4374a',12,4],rawfish:['Raw fish','#7fb0c9',10,0],fish:['Cooked fish','#e39a52',38,0],axe:['Axe','#555'],rod:['Rod','#3d6b8a']};
+const RECIPES=[
+ {id:'axe',name:'Stone axe',d:'Chop trees for wood.',need:{branch:3,stone:2},tool:1},
+ {id:'fire',name:'Campfire',d:'Warmth, light, cooks fish.',need:{branch:4,stone:3},place:1},
+ {id:'rod',name:'Fishing rod',d:'Catch fish at any water.',need:{branch:2,fiber:3},tool:1},
+ {id:'bench',name:'Workbench',d:'Needed for bigger builds.',need:{wood:6,stone:2},place:1},
+ {id:'shelter',name:'Lean-to',d:'Keeps rain and cold off.',need:{wood:8,fiber:4},place:1,bench:1},
+ {id:'bed',name:'Bedroll',d:'Sleep through the night. Sets home.',need:{fiber:6},place:1,bench:1},
+ {id:'flag',name:'Trail flag',d:'Marks a spot on your map.',need:{wood:1,fiber:2},place:1,bench:1}];
 
-  window.__DEBUG = { state, SIM }; // inspection hook for the browser test harness
+function newWorld(){
+  seed=(Math.random()*2e9)|0;chunks.clear();objCache.clear();mods=new Map();placed=[];shaken.clear();
+  let sx=0,sy=0;
+  out:for(let r=0;r<400;r++)for(let a=0;a<12;a++){const x=Math.cos(a/12*TAU)*r*120,y=Math.sin(a/12*TAU)*r*120,t=terrain(x,y);
+    if(t===3||(t===4&&r>40)){sx=x;sy=y;break out}}
+  P={x:sx,y:sy,fx:0,fy:1,walk:0,swing:0};home={x:sx,y:sy};
+  st={hp:100,food:85,water:85,heat:90};inv={};clock=DAY*.08;alive=true;fish=null;invDirty=true;
+}
+function save(){if(!started)return;try{localStorage.setItem('farholm1',JSON.stringify({seed,P:{x:P.x,y:P.y},st,inv,clock,home,mods:[...mods],placed}))}catch(e){}}
+function load(){try{const d=JSON.parse(localStorage.getItem('farholm1'));if(!d)return false;
+  seed=d.seed;P={x:d.P.x,y:d.P.y,fx:0,fy:1,walk:0,swing:0};st=d.st;inv=d.inv;clock=d.clock;home=d.home;mods=new Map(d.mods);placed=d.placed;return true}catch(e){return false}}
 
-  const canvas = document.getElementById("game");
-  const ctx = canvas.getContext("2d");
-  ctx.imageSmoothingEnabled = false;
+/* ---------- helpers ---------- */
+function toast(m){const t=$('toast');t.textContent=m;t.style.opacity=1;clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.opacity=0,2200)}
+function give(id,n,x,y){inv[id]=(inv[id]||0)+n;invDirty=true;fx.push({x:x??P.x,y:(y??P.y)-18,t:0,txt:'+'+n+' '+ITEMS[id][0]})}
+function puff(x,y,c,n){for(let i=0;i<n;i++)fx.push({x,y,t:0,c,vx:(Math.random()-.5)*50,vy:-Math.random()*45-10})}
+function nearPlaced(k,r){for(const o of placed)if(o.k===k&&Math.hypot(o.x-P.x,o.y-P.y)<r)return o;return null}
+function waterNear(){for(let a=0;a<8;a++){const x=P.x+Math.cos(a/8*TAU)*18,y=P.y+Math.sin(a/8*TAU)*18;if(terrain(x,y)<2)return{x,y}}return null}
+function phase(){return(clock/DAY)%1}
+function darkness(){return clamp(.5-(Math.sin(phase()*TAU)+.35)*2,0,1)}
 
-  // ---- Tile atlas (procedural pixel-art placeholders; Kenmi/Higgsfield
-  //      art replaces this atlas in the world-fill phase) ----------------
-  const atlas = document.createElement("canvas");
-  atlas.width = TILE * 16; atlas.height = TILE;
-  {
-    const a = atlas.getContext("2d");
-    const rnd = (() => { let s = 42; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
-    const px = (i, x, y, w, h, c) => { a.fillStyle = c; a.fillRect(i * TILE + x, y, w, h); };
-    const speckle = (i, base, dots, n) => {
-      px(i, 0, 0, TILE, TILE, base);
-      a.fillStyle = dots;
-      for (let k = 0; k < n; k++) a.fillRect(i * TILE + (rnd() * TILE) | 0, (rnd() * TILE) | 0, 1, 1);
-    };
-    speckle(T.GRASS, "#4f9648", "#437f3d", 12);
-    speckle(T.PATH, "#c8a76a", "#b3915a", 10);
-    px(T.WATER, 0, 0, TILE, TILE, "#3d7cc9");
-    px(T.WATER, 2, 4, 5, 1, "#7fb2e8"); px(T.WATER, 9, 10, 4, 1, "#7fb2e8");
-    speckle(T.TREE, "#4f9648", "#437f3d", 8);
-    px(T.TREE, 7, 11, 3, 4, "#6d4a2f");
-    px(T.TREE, 3, 2, 10, 9, "#2f6b34"); px(T.TREE, 5, 1, 6, 2, "#2f6b34");
-    px(T.TREE, 5, 3, 4, 3, "#3d8043");
-    px(T.WALL, 0, 0, TILE, TILE, "#e6d5ad");
-    px(T.WALL, 0, 0, TILE, 2, "#8a6a45"); px(T.WALL, 0, 14, TILE, 2, "#8a6a45");
-    px(T.WALL, 3, 4, 4, 5, "#7fb2e8"); px(T.WALL, 3, 4, 4, 1, "#5c452c");
-    px(T.ROOF, 0, 0, TILE, TILE, "#b5563d");
-    for (let r = 0; r < 4; r++) px(T.ROOF, 0, r * 4, TILE, 1, "#96432f");
-    px(T.DOOR, 0, 0, TILE, TILE, "#e6d5ad");
-    px(T.DOOR, 3, 2, 10, 14, "#7a5230"); px(T.DOOR, 4, 3, 8, 12, "#8f6238");
-    px(T.DOOR, 11, 9, 2, 2, "#e8c266");
-    px(T.STALL, 0, 0, TILE, TILE, "#c8a76a");
-    px(T.STALL, 1, 6, 14, 8, "#8f6238"); px(T.STALL, 2, 7, 12, 3, "#c9803a");
-    px(T.STALL, 1, 1, 14, 4, "#d94f45");
-    px(T.STALL, 1, 1, 3, 4, "#f2ead8"); px(T.STALL, 7, 1, 3, 4, "#f2ead8"); px(T.STALL, 13, 1, 2, 4, "#f2ead8");
-    speckle(T.FLOWER, "#4f9648", "#437f3d", 10);
-    px(T.FLOWER, 3, 4, 2, 2, "#e86a8a"); px(T.FLOWER, 10, 9, 2, 2, "#f0d05a");
-    px(T.FLOWER, 6, 12, 2, 2, "#e8e6f0");
-    // Interior tiles
-    px(T.FLOOR, 0, 0, TILE, TILE, "#b08850");
-    for (let r = 0; r < 4; r++) px(T.FLOOR, 0, r * 4 + 3, TILE, 1, "#9a7442");
-    px(T.FLOOR, 8, 0, 1, 4, "#9a7442"); px(T.FLOOR, 4, 8, 1, 4, "#9a7442");
-    px(T.OVEN, 0, 0, TILE, TILE, "#b08850");
-    px(T.OVEN, 1, 0, 14, 14, "#7d7a76"); px(T.OVEN, 2, 1, 12, 12, "#8f8c88");
-    px(T.OVEN, 4, 6, 8, 6, "#3a2b20"); px(T.OVEN, 5, 8, 6, 3, "#e8722c");
-    px(T.OVEN, 6, 9, 4, 2, "#f4a83a");
-    px(T.COUNTER, 0, 0, TILE, TILE, "#b08850");
-    px(T.COUNTER, 0, 2, TILE, 10, "#8f6238"); px(T.COUNTER, 0, 2, TILE, 3, "#a87844");
-    px(T.COUNTER, 3, 3, 4, 2, "#d9a45a"); px(T.COUNTER, 9, 3, 4, 2, "#d9a45a");
-    px(T.SHELF, 0, 0, TILE, TILE, "#b08850");
-    px(T.SHELF, 1, 0, 14, 14, "#6d4a2f");
-    px(T.SHELF, 2, 2, 12, 3, "#8f6238"); px(T.SHELF, 2, 8, 12, 3, "#8f6238");
-    px(T.SHELF, 3, 1, 3, 2, "#d9a45a"); px(T.SHELF, 8, 1, 4, 2, "#d9a45a");
-    px(T.SHELF, 4, 7, 3, 2, "#d9a45a"); px(T.SHELF, 9, 7, 3, 2, "#d9a45a");
-    px(T.TABLE, 0, 0, TILE, TILE, "#b08850");
-    px(T.TABLE, 1, 3, 14, 10, "#a87844"); px(T.TABLE, 1, 3, 14, 2, "#c08c50");
-    px(T.TABLE, 4, 7, 5, 4, "#f2ead8"); px(T.TABLE, 10, 6, 3, 3, "#e8dcc0");
-    speckle(T.BENCH, "#4f9648", "#437f3d", 8);
-    px(T.BENCH, 1, 5, 14, 3, "#8f6238"); px(T.BENCH, 1, 9, 14, 2, "#a87844");
-    px(T.BENCH, 2, 8, 2, 6, "#6d4a2f"); px(T.BENCH, 12, 8, 2, 6, "#6d4a2f");
-    px(T.BUNK, 0, 0, TILE, TILE, "#b08850");
-    px(T.BUNK, 1, 4, 14, 8, "#6d4a2f"); px(T.BUNK, 2, 5, 12, 4, "#8a97a8");
-    px(T.BUNK, 2, 5, 4, 4, "#d8d2c0");
+/* ---------- actions ---------- */
+function findActions(){
+  if(!alive)return[];
+  if(fish)return[{l:fish.ph==='bite'?'Reel in!':'Stop fishing',go:fish.ph==='bite',f:reel}];
+  let best=null,bd=26;
+  eachNear(P.x,P.y,30,o=>{
+    const ok=PICK[o.k]||TREES[o.k]||(o.k==='bush'&&!o.bare)||o.k==='fire'||o.k==='bed';
+    if(!ok)return;const d=Math.hypot(o.x-P.x,o.y-P.y);if(d<bd){bd=d;best=o}});
+  target=best;const a=[];
+  if(best){const o=best;
+    if(PICK[o.k])a.push({l:PICK[o.k][2],f(){give(PICK[o.k][0],PICK[o.k][1],o.x,o.y);mods.set(o.key,clock);dirty(o)}});
+    else if(o.k==='bush')a.push({l:'Pick berries',f(){give('berry',2+(o.h*2|0),o.x,o.y);mods.set(o.key,clock);dirty(o)}});
+    else if(TREES[o.k])a.push(inv.axe?{l:'Chop',f:()=>chop(o)}:{l:'Shake tree',f:()=>shake(o)});
+    else if(o.k==='fire'){if(inv.rawfish)a.push({l:'Cook fish',f(){inv.rawfish--;give('fish',1,o.x,o.y);puff(o.x,o.y-8,'#ddd',5)}})}
+    else if(o.k==='bed')a.push({l:'Sleep',f:sleep});
   }
+  const w=waterNear();
+  if(w&&a.length<2){if(inv.rod)a.push({l:'Fish',f:()=>startFish(w)});if(a.length<2)a.push({l:'Drink',f(){st.water=Math.min(100,st.water+35);puff(P.x,P.y-10,'#9fd3ea',5);toast('Cool, clear water.')}})}
+  return a;
+}
+let target=null;
+function shake(o){P.swing=.3;hit={key:o.key,t:.3};const n=shaken.get(o.key)||0;
+  if(n>=2){toast('Nothing more falls. An axe would help.');return}
+  shaken.set(o.key,n+1);give('branch',1,o.x,o.y-10);puff(o.x,o.y-18,'#6c9a55',4)}
+function chop(o){P.swing=.3;hit={key:o.key,t:.3};puff(o.x,o.y-8,'#b07a3f',4);
+  o.hp=(o.hp||4)-1;if(o.hp<=0){give('wood',3,o.x,o.y);give('branch',1,o.x,o.y-10);mods.set(o.key,-1);dirty(o)}}
+function sleep(){const d=darkness();if(d<.3&&phase()<.45){toast('Too bright to sleep. Come back at dusk.');return}
+  clock=(Math.floor(clock/DAY)+1)*DAY+DAY*.02;st.hp=Math.min(100,st.hp+40);st.food=Math.max(5,st.food-15);st.water=Math.max(5,st.water-15);st.heat=90;
+  home={x:P.x,y:P.y};objCache.clear();toast('You wake at dawn, rested.');save()}
+function startFish(w){fish={ph:'wait',t:1.2+Math.random()*3.5,x:w.x+(w.x-P.x)*.8,y:w.y+(w.y-P.y)*.8,m:0,dir:1,z:.3+Math.random()*.4}}
+function reel(){if(fish.ph==='bite'){if(Math.abs(fish.m-fish.z)<.13){give('rawfish',1);toast('A good catch!')}else toast('It slipped the hook.')}fish=null}
+function eat(id){const it=ITEMS[id];if(!it[2]||!inv[id])return;inv[id]--;st.food=Math.min(100,st.food+it[2]);st.water=Math.min(100,st.water+it[3]);
+  if(id==='rawfish'){st.hp=Math.max(1,st.hp-6);toast('Raw fish… cook it next time.')}invDirty=true}
+function craft(r){
+  for(const k in r.need)if((inv[k]||0)<r.need[k])return;
+  if(r.bench&&!nearPlaced('bench',70))return;
+  let px=P.x+P.fx*20,py=P.y+P.fy*20;
+  if(r.place&&terrain(px,py)<2){toast('Not in the water.');return}
+  for(const k in r.need)inv[k]-=r.need[k];
+  if(r.tool){inv[r.id]=1;toast(r.name+' made.')}
+  else{placed.push({k:r.id,x:px,y:py,key:'p'+Date.now()});if(r.id==='bed')home={x:px,y:py};puff(px,py,'#e8dcb8',8);toast(r.name+' placed.')}
+  invDirty=true;renderRecipes();save();
+}
 
-  // Prerender the static map once.
-  const mapCanvas = document.createElement("canvas");
-  mapCanvas.width = MAP_W * TILE; mapCanvas.height = MAP_H * TILE;
-  {
-    const m = mapCanvas.getContext("2d");
-    for (let y = 0; y < MAP_H; y++)
-      for (let x = 0; x < MAP_W; x++)
-        m.drawImage(atlas, state.map[y][x] * TILE, 0, TILE, TILE, x * TILE, y * TILE, TILE, TILE);
+/* ---------- update ---------- */
+function update(dt){
+  clock+=dt;
+  const here=terrain(P.x,P.y),temp=T.t;
+  rain=here===8?0:clamp((vn(clock/95,3.3,900)-.6)/.12,0,1);
+  let mx=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0),my=(keys.KeyS||keys.ArrowDown?1:0)-(keys.KeyW||keys.ArrowUp?1:0);
+  if(joy&&joy.m>8){mx=joy.dx/joy.m;my=joy.dy/joy.m}
+  const ml=Math.hypot(mx,my);
+  if(ml>0&&alive){mx/=ml;my/=ml;P.fx=mx;P.fy=my;if(fish)fish=null;
+    const sp=(here===1?36:64)*dt;
+    const ok=(x,y)=>{if(terrain(x,y)===0)return false;let b=true;eachNear(x,y,14,o=>{const r=SOLID[o.k];if(r&&Math.hypot(o.x-x,o.y-y)<r+4)b=false});return b};
+    if(ok(P.x+mx*sp,P.y))P.x+=mx*sp;if(ok(P.x,P.y+my*sp))P.y+=my*sp;P.walk+=dt*9;
+  }else P.walk=0;
+  P.swing=Math.max(0,P.swing-dt);hit.t=Math.max(0,hit.t-dt);
+  if(fish){fish.t-=dt;if(fish.ph==='wait'&&fish.t<=0){fish.ph='bite';fish.t=3.5;fish.m=0;fish.dir=1}
+    else if(fish.ph==='bite'){fish.m+=fish.dir*dt*1.35;if(fish.m>1){fish.m=1;fish.dir=-1}if(fish.m<0){fish.m=0;fish.dir=1}if(fish.t<=0){toast('The fish got away.');fish=null}}}
+  if(alive){
+    const dk=darkness(),fire=nearPlaced('fire',46),roof=nearPlaced('shelter',16);
+    st.food=Math.max(0,st.food-.15*dt);st.water=Math.max(0,st.water-(here===8?.32:.2)*dt);
+    const dh=1.5+clamp((temp-.45)*7,-3.5,2)-dk*2.4-(roof?0:rain*2.6)+(fire?8:0)+(roof?1.5:0);
+    st.heat=clamp(st.heat+dh*dt,0,100);
+    const bad=(st.food<=0)+(st.water<=0)+(st.heat<=0);
+    if(bad)st.hp-=bad*2*dt;else if(st.food>30&&st.water>30)st.hp=Math.min(100,st.hp+.6*dt);
+    if(st.hp<=0){alive=false;fish=null;toast('You collapse… and wake back at camp.');
+      setTimeout(()=>{P.x=home.x;P.y=home.y;st={hp:60,food:60,water:60,heat:80};alive=true;save()},2200)}
   }
+  for(let i=fx.length-1;i>=0;i--){const f=fx[i];f.t+=dt;if(f.c){f.x+=f.vx*dt;f.y+=f.vy*dt;f.vy+=90*dt}else f.y-=14*dt;if(f.t>(f.c?.6:1.1))fx.splice(i,1)}
+}
 
-  // ---- Character sprites ------------------------------------------------
-  function drawChar(g, cx, cy, pal, dir, walkFrame, bob) {
-    const x = Math.round(cx * TILE - 6), y = Math.round(cy * TILE - 12 + bob);
-    g.fillStyle = "rgba(0,0,0,.25)"; g.fillRect(x + 2, Math.round(cy * TILE) + 1, 8, 2);
-    const legShift = walkFrame ? 1 : 0;
-    g.fillStyle = pal.pants;
-    g.fillRect(x + 3, y + 12 - legShift, 2, 4 + legShift);
-    g.fillRect(x + 7, y + 12 + (walkFrame ? -0 : -1), 2, 4);
-    g.fillStyle = pal.tunic; g.fillRect(x + 2, y + 6, 8, 6);
-    if (pal.apron) { g.fillStyle = pal.apron; g.fillRect(x + 4, y + 7, 4, 5); }
-    g.fillStyle = "#f0c8a0"; g.fillRect(x + 3, y + 1, 6, 5);
-    g.fillStyle = pal.hair;
-    g.fillRect(x + 2, y, 8, 2); g.fillRect(x + 2, y + 1, 2, 3); g.fillRect(x + 8, y + 1, 2, 3);
-    if (dir !== "up") {
-      g.fillStyle = "#2b2233";
-      const eo = dir === "left" ? -1 : dir === "right" ? 1 : 0;
-      g.fillRect(x + 4 + eo, y + 3, 1, 1); g.fillRect(x + 7 + eo, y + 3, 1, 1);
-    }
+/* ---------- drawing ---------- */
+function ell(x,y,rx,ry,c){ctx.fillStyle=c;ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,TAU);ctx.fill()}
+function tri(x,y,w,h,c){ctx.fillStyle=c;ctx.beginPath();ctx.moveTo(x-w,y);ctx.lineTo(x,y-h);ctx.lineTo(x+w,y);ctx.fill()}
+function strokes(n,len,c,lw,spread){ctx.strokeStyle=c;ctx.lineWidth=lw;ctx.lineCap='round';ctx.beginPath();
+  for(let i=0;i<n;i++){const a=(i/(n-1||1)-.5)*spread;ctx.moveTo(0,0);ctx.lineTo(Math.sin(a)*len,-Math.cos(a)*len)}ctx.stroke()}
+const SH='rgba(20,40,30,.22)';
+function drawObj(o,tm){
+  const k=o.k;
+  if(k==='player')return drawPlayer();
+  ctx.save();ctx.translate(o.x,o.y);
+  if(hit.t>0&&hit.key===o.key)ctx.translate(Math.sin(hit.t*60)*1.5,0);
+  const s=o.s||1,sw=Math.sin(tm*1.3+(o.h||0)*9)*.6;
+  switch(k){
+  case'oak':case'jungle':{const d=k==='oak'?['#3f7a45','#5a9a54','#7bb866']:['#226b3c','#2f8a4c','#55a860'];ctx.scale(s,s);
+    ell(0,1,10,4,SH);ctx.fillStyle='#6b4a2f';ctx.fillRect(-1.8,-11,3.6,12);
+    ell(-6+sw,-14,6.5,6,d[0]);ell(6+sw,-14,6.5,6,d[0]);ell(sw,-19,9,8.5,d[1]);ell(-2.5+sw,-21.5,4.5,4,d[2]);break}
+  case'pine':case'spine':{ctx.scale(s,s);ell(0,1,8,3.5,SH);ctx.fillStyle='#5a4030';ctx.fillRect(-1.5,-7,3,8);
+    const a=k==='pine'?'#2f6650':'#3c6f63',b=k==='pine'?'#3d7d60':'#e9f0f2';
+    tri(sw*.3,-5,8.5,11,a);tri(sw*.6,-12,7,10,a);tri(sw,-19,5,9,a);tri(sw*.6-1.5,-13.5,3,5,b);tri(sw-1,-21,2.4,5,b);break}
+  case'palm':{ctx.scale(s,s);ell(0,1,7,3,SH);ctx.strokeStyle='#8a6a48';ctx.lineWidth=3;ctx.lineCap='round';
+    ctx.beginPath();ctx.moveTo(0,0);ctx.quadraticCurveTo(4,-12,1+sw,-24);ctx.stroke();ctx.translate(1+sw,-24);
+    ctx.strokeStyle='#3f9a58';ctx.lineWidth=3.2;ctx.beginPath();for(let i=0;i<6;i++){const a=i/6*TAU+.3;ctx.moveTo(0,0);ctx.quadraticCurveTo(Math.cos(a)*8,Math.sin(a)*5-5,Math.cos(a)*13,Math.sin(a)*8+1)}ctx.stroke();break}
+  case'acacia':{ctx.scale(s,s);ell(0,1,13,4,SH);ctx.strokeStyle='#6e5234';ctx.lineWidth=2.6;ctx.lineCap='round';ctx.beginPath();
+    ctx.moveTo(0,0);ctx.lineTo(0,-9);ctx.lineTo(-7,-17);ctx.moveTo(0,-9);ctx.lineTo(7,-17);ctx.stroke();
+    ell(sw,-19,15,5.5,'#7d9a48');ell(-3+sw,-21,9,3,'#9bb85c');break}
+  case'cactus':{ctx.scale(s,s);ell(0,1,5,2.5,SH);ctx.strokeStyle='#4f9063';ctx.lineWidth=5;ctx.lineCap='round';ctx.beginPath();
+    ctx.moveTo(0,-1);ctx.lineTo(0,-16);ctx.moveTo(0,-8);ctx.lineTo(-5,-8);ctx.lineTo(-5,-13);ctx.moveTo(0,-6);ctx.lineTo(5,-6);ctx.lineTo(5,-10);ctx.stroke();break}
+  case'boulder':{ctx.scale(s,s);ell(0,2,10,4,SH);ctx.fillStyle='#8c887f';ctx.beginPath();ctx.moveTo(-9,1);ctx.lineTo(-6,-8);ctx.lineTo(2,-11);ctx.lineTo(9,-5);ctx.lineTo(8,2);ctx.fill();
+    ctx.fillStyle='#b3aea3';ctx.beginPath();ctx.moveTo(-6,-8);ctx.lineTo(2,-11);ctx.lineTo(5,-6);ctx.lineTo(-3,-4);ctx.fill();break}
+  case'bush':ell(0,1,7,3,SH);ell(-3,-4,5,4.5,'#4c8a4a');ell(3,-4,5,4.5,'#4c8a4a');ell(0,-6,5,4.5,'#69a85a');
+    if(!o.bare){for(const[a,b]of[[-3,-5],[2,-7],[4,-3],[-1,-2]])ell(a,b,1.3,1.3,'#c4374a')}break;
+  case'stick':ctx.rotate(o.h*3);ctx.strokeStyle='#7a4f27';ctx.lineWidth=1.8;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(-5,0);ctx.lineTo(5,0);ctx.moveTo(1,0);ctx.lineTo(4,-2.5);ctx.stroke();break;
+  case'stone':ell(.5,.8,3.5,2.2,SH);ell(0,0,3.2,2.3,'#8f8b83');ell(-.6,-.6,1.6,1,'#b9b4aa');break;
+  case'fiber':strokes(5,8,'#b9b24a',1.4,1.5+sw*.2);break;
+  case'reed':strokes(4,11,'#6f9a55',1.5,.8+sw*.15);ell(0,-11,1.2,2,'#7a5a35');break;
+  case'tuft':strokes(3,4,'rgba(40,80,40,.45)',1.2,1.3);break;
+  case'flower':ell(0,0,1.6,1.6,['#f2e27a','#f0a6c0','#fff','#c9a6f0'][o.h*4|0]);break;
+  case'wave':{const a=.5+.5*Math.sin(tm*1.6+o.h*20);ctx.strokeStyle='rgba(255,255,255,'+(a*.35)+')';ctx.lineWidth=1.2;ctx.lineCap='round';ctx.beginPath();ctx.arc(0,0,5,3.6,5.8);ctx.stroke();break}
+  case'stump':ell(0,1,5,2.5,SH);ell(0,0,4,2.6,'#6b4a2f');ell(0,-.8,3.2,1.9,'#c99b66');break;
+  case'fire':{ell(0,1,10,4,SH);for(let i=0;i<7;i++){const a=i/7*TAU;ell(Math.cos(a)*7,Math.sin(a)*3.5,2.2,1.6,'#8f8b83')}
+    const f=1+Math.sin(tm*11)*.12+Math.sin(tm*17)*.08;tri(0,1,5*f,13*f,'#e2582c');tri(.5,1,3.4,9*f,'#f6a53a');tri(0,1,1.8,5*f,'#ffe58a');break}
+  case'bench':ell(0,2,12,4,SH);ctx.fillStyle='#7a5632';ctx.fillRect(-9,-5,2,7);ctx.fillRect(7,-5,2,7);ctx.fillStyle='#c0935a';ctx.fillRect(-11,-8,22,4);
+    ctx.fillStyle='#8f8b83';ctx.fillRect(-6,-10,5,2);break;
+  case'shelter':ell(0,3,16,5,SH);ctx.fillStyle='#6e4c2c';ctx.fillRect(-13,-14,2,16);ctx.fillRect(11,-14,2,16);
+    ctx.fillStyle='#a97a45';ctx.beginPath();ctx.moveTo(-16,-12);ctx.lineTo(0,-24);ctx.lineTo(16,-12);ctx.fill();
+    ctx.strokeStyle='#c9a064';ctx.lineWidth=1.5;ctx.beginPath();for(let i=-10;i<=10;i+=5){ctx.moveTo(i,-13);ctx.lineTo(i*.3,-21)}ctx.stroke();break;
+  case'bed':ell(0,1,10,4,SH);ctx.fillStyle='#b9b24a';ctx.fillRect(-9,-4,18,6);ctx.fillStyle='#e8dcb8';ctx.fillRect(-9,-4,5,6);break;
+  case'flag':ell(0,1,3,1.5,SH);ctx.fillStyle='#6e4c2c';ctx.fillRect(-.8,-22,1.6,22);ctx.fillStyle='#d9643a';ctx.beginPath();ctx.moveTo(1,-22);ctx.lineTo(11+sw,-18.5);ctx.lineTo(1,-15);ctx.fill();break;
   }
-  const ITEM_COLORS = {
-    bread_loaf: "#d9a45a", coin_purse: "#8a6a3a", apple: "#d94f45", cloth: "#5a7ac8",
-    flowers: "#e86a8a", fishing_rod: "#8a97a8", knitting_needles: "#d8d2c0",
-    lockpicks: "#6a7a8a", dice: "#f2ead8", slingshot: "#8f6238", ledger: "#7a5a3a",
-    toolbox: "#a8503a", spare_key: "#e8c266", iron_key: "#9a9aa8",
-  };
-  const itemColor = (kind) => ITEM_COLORS[kind] || "#c9c9c9";
-  function drawItem(g, wx, wy, kind) {
-    const x = Math.round(wx * TILE), y = Math.round(wy * TILE);
-    g.fillStyle = "rgba(0,0,0,.25)"; g.fillRect(x + 5, y + 11, 7, 2);
-    g.fillStyle = itemColor(kind); g.fillRect(x + 5, y + 6, 6, 5);
-    g.fillStyle = "rgba(255,255,255,.35)"; g.fillRect(x + 6, y + 7, 2, 1);
+  ctx.restore();
+}
+function drawPlayer(){
+  ctx.save();ctx.translate(P.x,P.y);
+  if(!alive){ctx.rotate(1.4);ctx.translate(-4,-2)}
+  const b=Math.abs(Math.sin(P.walk))*1.6,l=Math.sin(P.walk)*2.4;
+  ell(0,1,6,2.5,SH);
+  ctx.strokeStyle='#3a3340';ctx.lineWidth=2.4;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(-2,-4);ctx.lineTo(-2-l*.4,0);ctx.moveTo(2,-4);ctx.lineTo(2+l*.4,0);ctx.stroke();
+  ctx.translate(0,-b);
+  ctx.fillStyle='#d9643a';ctx.beginPath();ctx.roundRect(-4.5,-13,9,10,3.5);ctx.fill();
+  ctx.fillStyle='#f4ecd8';ctx.fillRect(-4.5,-13,9,2.2);
+  ell(0,-16.5,4.2,4,'#f0c9a0');
+  ctx.fillStyle='#3b5a52';ctx.beginPath();ctx.ellipse(0,-18.6,5.6,1.5,0,0,TAU);ctx.fill();ctx.beginPath();ctx.ellipse(0,-20,3.4,2.6,0,Math.PI,TAU);ctx.fill();
+  ctx.fillStyle='#23302b';const ex=P.fx*1.3,ey=P.fy>0?.6:-.2;if(P.fy>-.6){ctx.fillRect(-1.9+ex,-17+ey,1.1,1.4);ctx.fillRect(.9+ex,-17+ey,1.1,1.4)}
+  if(P.swing>0&&inv.axe){ctx.save();ctx.translate(P.fx>=0?5:-5,-10);ctx.rotate((P.fx>=0?1:-1)*(1.6-P.swing*6));ctx.fillStyle='#7a4f27';ctx.fillRect(-.8,-9,1.6,9);ctx.fillStyle='#9a968c';ctx.fillRect(-.8,-10,5,3.5);ctx.restore()}
+  ctx.restore();
+}
+const lc=document.createElement('canvas'),lg=lc.getContext('2d');
+const drops=Array.from({length:90},()=>({x:Math.random(),y:Math.random(),v:.8+Math.random()*.6}));
+function draw(tm){
+  ctx.setTransform(DPR,0,0,DPR,0,0);ctx.fillStyle='#2b5d86';ctx.fillRect(0,0,W,H);
+  const ox=W/2-P.x*S,oy=H/2-P.y*S;
+  ctx.setTransform(DPR*S,0,0,DPR*S,DPR*ox,DPR*oy);
+  const x0=P.x-W/2/S,x1=P.x+W/2/S,y0=P.y-H/2/S,y1=P.y+H/2/S;
+  ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
+  for(let cy=Math.floor(y0/CH);cy<=Math.floor(y1/CH);cy++)for(let cx=Math.floor(x0/CH);cx<=Math.floor(x1/CH);cx++)
+    ctx.drawImage(getChunk(cx,cy),cx*CH,cy*CH,CH+.4,CH+.4);
+  const list=[{k:'player',x:P.x,y:P.y}];
+  for(let cy=Math.floor((y0-10)/CH);cy<=Math.floor((y1+40)/CH);cy++)for(let cx=Math.floor((x0-20)/CH);cx<=Math.floor((x1+20)/CH);cx++)
+    for(const o of objChunk(cx,cy))list.push(o);
+  for(const o of placed)if(o.x>x0-30&&o.x<x1+30&&o.y>y0-10&&o.y<y1+40)list.push(o);
+  list.sort((a,b)=>a.y-b.y);
+  if(target&&!fish){ctx.strokeStyle='rgba(255,255,255,.85)';ctx.lineWidth=1.2;ctx.setLineDash([3,3]);ctx.lineDashOffset=-tm*8;ctx.beginPath();ctx.ellipse(target.x,target.y,9,4.5,0,0,TAU);ctx.stroke();ctx.setLineDash([])}
+  for(const o of list)drawObj(o,tm);
+  if(fish){ctx.strokeStyle='rgba(255,255,255,.8)';ctx.lineWidth=.6;ctx.beginPath();ctx.moveTo(P.x,P.y-14);ctx.quadraticCurveTo((P.x+fish.x)/2,P.y-26,fish.x,fish.y);ctx.stroke();
+    const bob=fish.ph==='bite'?Math.sin(tm*25)*1.5:Math.sin(tm*2)*.5;ell(fish.x,fish.y+bob,1.8,1.8,'#e2582c');ell(fish.x,fish.y+bob-1,1.2,1,'#fff');
+    if(fish.ph==='bite'){const bx=P.x-22,by=P.y-38;ctx.fillStyle='#23302b';ctx.beginPath();ctx.roundRect(bx-2,by-2,48,10,4);ctx.fill();ctx.fillStyle='#f4ecd8';ctx.fillRect(bx,by,44,6);
+      ctx.fillStyle='#4f8a4c';ctx.fillRect(bx+(fish.z-.13)*44,by,.26*44,6);ctx.fillStyle='#d9643a';ctx.fillRect(bx+fish.m*44-1,by-1.5,2,9)}}
+  ctx.font='700 6px system-ui';ctx.textAlign='center';
+  for(const f of fx){if(f.c){ctx.globalAlpha=1-f.t/.6;ell(f.x,f.y,1.6,1.6,f.c)}else{ctx.globalAlpha=1-f.t/1.1;ctx.lineWidth=1.6;ctx.strokeStyle='#23302b';ctx.strokeText(f.txt,f.x,f.y);ctx.fillStyle='#fff';ctx.fillText(f.txt,f.x,f.y)}}
+  ctx.globalAlpha=1;
+  // light + weather
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  const dk=darkness();
+  if(dk>.01||rain>.01){
+    const lw=lc.width=Math.ceil(W/4),lh=lc.height=Math.ceil(H/4);
+    lg.fillStyle='rgba(14,20,52,'+dk*.8+')';lg.fillRect(0,0,lw,lh);
+    lg.fillStyle='rgba(60,75,95,'+rain*.28+')';lg.fillRect(0,0,lw,lh);
+    lg.globalCompositeOperation='destination-out';
+    for(const o of placed)if(o.k==='fire'){const sx=(o.x*S+ox)/4,sy=((o.y-6)*S+oy)/4,r=(62+Math.sin(tm*9)*3)*S/4;
+      if(sx<-r||sx>lw+r||sy<-r||sy>lh+r)continue;const g=lg.createRadialGradient(sx,sy,0,sx,sy,r);g.addColorStop(0,'rgba(0,0,0,.95)');g.addColorStop(1,'rgba(0,0,0,0)');lg.fillStyle=g;lg.fillRect(sx-r,sy-r,r*2,r*2)}
+    {const g=lg.createRadialGradient(W/8,H/8,0,W/8,H/8,26*S/4);g.addColorStop(0,'rgba(0,0,0,.35)');g.addColorStop(1,'rgba(0,0,0,0)');lg.fillStyle=g;lg.fillRect(0,0,lw,lh)}
+    lg.globalCompositeOperation='source-over';ctx.drawImage(lc,0,0,W,H);
   }
+  if(rain>.01){const snow=T.t<.26;ctx.strokeStyle=ctx.fillStyle=snow?'rgba(255,255,255,.85)':'rgba(215,232,245,.55)';ctx.lineWidth=1.3;ctx.beginPath();
+    const n=drops.length*rain|0;for(let i=0;i<n;i++){const d=drops[i],sp=snow?.12:1.5,x=((d.x-(snow?Math.sin(tm+i)*.01:tm*.25*d.v))%1+1)%1*W,y=((d.y+tm*sp*d.v)%1)*H;
+      if(snow)ctx.fillRect(x,y,2.5,2.5);else{ctx.moveTo(x,y);ctx.lineTo(x-4,y+15)}}ctx.stroke()}
+}
 
-  function toast(text) {
-    const el = document.createElement("div");
-    el.textContent = `✦ ${text}`;
-    el.style.cssText = "background:rgba(24,19,44,.92); color:#ffe9a8; border:1px solid #7a6aa8;" +
-      "border-radius:999px; padding:5px 14px; font-size:13px; transition:opacity .6s; opacity:1";
-    document.getElementById("toasts").appendChild(el);
-    setTimeout(() => { el.style.opacity = "0"; }, 3600);
-    setTimeout(() => el.remove(), 4300);
+/* ---------- UI ---------- */
+function gauge(id,v,c){$(id).style.background=`conic-gradient(${c} ${v*3.6}deg,#e2d8bd 0)`}
+let uiT=0,lastHere=3;
+function ui(dt){
+  uiT-=dt;
+  if(uiT<=0){uiT=.25;
+    gauge('gH',st.hp,'#d0453f');gauge('gF',st.food,'#e39a3c');gauge('gW',st.water,'#3f93c4');gauge('gT',st.heat,'#d9643a');
+    const p=phase(),hr=(6+p*24)%24,hh=hr|0,mm=((hr-hh)*6|0)*10;
+    lastHere=terrain(P.x,P.y);
+    $('clock').innerHTML=`Day ${Math.floor(clock/DAY)+1} · ${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')}<br>${NAMES[lastHere]}${rain>.3?(T.t<.26?' · snow':' · rain'):''}`;
+    acts=findActions();const sig=acts.map(a=>a.l).join('|');
+    if(sig!==actSig){actSig=sig;const el=$('acts');el.innerHTML='';acts.forEach((a,i)=>{const b=document.createElement('button');b.textContent=a.l;if(i===0||a.go)b.className='go';
+      b.onpointerdown=e=>{e.stopPropagation();doAct(i)};el.appendChild(b)})}
   }
+  if(invDirty){invDirty=false;const el=$('inv');el.innerHTML='';
+    for(const id in ITEMS){if(!inv[id])continue;const it=ITEMS[id],c=document.createElement('div');c.className='chip'+(it[2]?' eat':'');
+      c.innerHTML=`<b style="background:${it[1]}"></b>${it[0]}${id==='axe'||id==='rod'?'':' '+inv[id]}${it[2]?' · eat':''}`;
+      if(it[2])c.onpointerdown=e=>{e.stopPropagation();eat(id)};el.appendChild(c)}
+    if(!el.children.length){const c=document.createElement('div');c.className='chip';c.textContent='Empty pack — look for branches and stones';el.appendChild(c)}}
+}
+function doAct(i){acts=findActions();if(acts[i]){acts[i].f();invDirty=true;uiT=0}}
+function renderRecipes(){const el=$('recs');el.innerHTML='';const nb=!!nearPlaced('bench',70);
+  for(const r of RECIPES){let ok=true;const need=Object.entries(r.need).map(([k,n])=>{const h=inv[k]||0;if(h<n)ok=false;return`<span class="${h<n?'no':''}">${ITEMS[k][0]} ${h}/${n}</span>`}).join(' · ');
+    if(r.bench&&!nb)ok=false;if(r.tool&&inv[r.id])ok=false;
+    const d=document.createElement('div');d.className='rec';d.innerHTML=`<div><b>${r.name}</b><small>${r.d}</small><span class="need">${need}${r.bench?` · <span class="${nb?'':'no'}">near workbench</span>`:''}</span></div>`;
+    const b=document.createElement('button');b.textContent=r.tool&&inv[r.id]?'Owned':'Make';b.disabled=!ok;b.onclick=()=>craft(r);d.appendChild(b);el.appendChild(d)}}
+function drawMap(){const c=$('mapc'),g=c.getContext('2d'),N=100,step=56,im=g.createImageData(N,N);
+  for(let j=0;j<N;j++)for(let i=0;i<N;i++){const t=terrain(P.x+(i-N/2)*step,P.y+(j-N/2)*step),p=(j*N+i)*4,co=COL[t];im.data[p]=co[0];im.data[p+1]=co[1];im.data[p+2]=co[2];im.data[p+3]=255}
+  const t=document.createElement('canvas');t.width=t.height=N;t.getContext('2d').putImageData(im,0,0);g.imageSmoothingEnabled=true;g.drawImage(t,0,0,300,300);
+  const dot=(x,y,col,r)=>{const mx=150+(x-P.x)/step*3,my=150+(y-P.y)/step*3;if(mx<0||mx>300||my<0||my>300)return;g.fillStyle='#23302b';g.beginPath();g.arc(mx,my,r+1.5,0,TAU);g.fill();g.fillStyle=col;g.beginPath();g.arc(mx,my,r,0,TAU);g.fill()};
+  for(const o of placed)if(o.k==='flag')dot(o.x,o.y,'#d9643a',3);else if(o.k==='fire')dot(o.x,o.y,'#f6a53a',2.5);
+  dot(home.x,home.y,'#f4ecd8',4);dot(P.x,P.y,'#fff',3);
+  const la=(-P.y/LAT*90),lo=P.x/LAT*90;
+  $('mapt').textContent=`You: ${Math.abs(la).toFixed(2)}°${la>=0?'N':'S'}, ${Math.abs(lo).toFixed(2)}°${lo>=0?'E':'W'} · cream dot = home · orange = flags and fires. North is colder, south is hotter.`}
+function modal(id,on){$(id).classList.toggle('on',on);keys={};joy=null}
+$('bCraft').onclick=()=>{renderRecipes();modal('craft',true)};$('xCraft').onclick=()=>modal('craft',false);
+$('bMap').onclick=()=>{drawMap();modal('map',true)};$('xMap').onclick=()=>modal('map',false);
+const hasSave=!!localStorage.getItem('farholm1');$('bPlay').textContent=hasSave?'Continue':'Begin';$('bNew').style.display=hasSave?'':'none';
+function begin(fresh){if(fresh||!load())newWorld();started=true;invDirty=true;modal('title',false);if(fresh||!hasSave)toast('Find branches and stones. Tap Make to craft.')}
+$('bPlay').onclick=()=>begin(false);$('bNew').onclick=()=>{if(confirm('Start a new world? Your current one will be lost.'))begin(true)};
 
-  const PAL_PLAYER = { hair: "#c98f3a", tunic: "#3a6ea8", pants: "#43354f" };
-  const PALETTES = {
-    npc_mara:  { hair: "#4a3226", tunic: "#a8503a", pants: "#5c452c", apron: "#f2ead8" },
-    npc_tomas: { hair: "#2e2620", tunic: "#4a6741", pants: "#3a3145", apron: "#d8d2c0" },
-    npc_edith: { hair: "#d8d4e0", tunic: "#7a5a8a", pants: "#4a3f55" },
-    npc_bram:  { hair: "#3a3630", tunic: "#2f4468", pants: "#26222e" },
-    npc_silas: { hair: "#55483a", tunic: "#2f5e5a", pants: "#3a3630" },
-    npc_ren:   { hair: "#7a2e26", tunic: "#8a4a2e", pants: "#3a3145" },
-    npc_pip:   { hair: "#b88a3a", tunic: "#c0a040", pants: "#5c452c" },
-  };
+/* ---------- input ---------- */
+addEventListener('keydown',e=>{keys[e.code]=true;if(!started||document.querySelector('.modal.on')){if(e.code==='Escape'){modal('craft',false);modal('map',false)}return}
+  if(e.code==='KeyE'||e.code==='Space')doAct(0);else if(e.code==='KeyQ')doAct(1);else if(e.code==='KeyC')$('bCraft').onclick();else if(e.code==='KeyM')$('bMap').onclick()});
+addEventListener('keyup',e=>keys[e.code]=false);
+cv.addEventListener('pointerdown',e=>{joy={id:e.pointerId,x:e.clientX,y:e.clientY,dx:0,dy:0,m:0};cv.setPointerCapture(e.pointerId)});
+cv.addEventListener('pointermove',e=>{if(joy&&e.pointerId===joy.id){joy.dx=e.clientX-joy.x;joy.dy=e.clientY-joy.y;joy.m=Math.hypot(joy.dx,joy.dy)}});
+const up=e=>{if(joy&&e.pointerId===joy.id)joy=null};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+function resize(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;S=clamp(Math.min(W,H)/(21*TILE),1,4)}
+addEventListener('resize',resize);resize();
+document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});setInterval(save,10000);
 
-  // ---- Day/night tint keyframes (minute, [r,g,b,alpha]) ------------------
-  const TINT_KEYS = [
-    [0,    [22, 26, 82, 0.48]], [300, [22, 26, 82, 0.48]],  // deep night → 05:00
-    [390,  [190, 120, 70, 0.18]],                            // 06:30 dawn glow
-    [450,  [0, 0, 0, 0]], [1050, [0, 0, 0, 0]],              // 07:30–17:30 clear day
-    [1140, [200, 100, 50, 0.22]],                             // 19:00 dusk
-    [1260, [22, 26, 82, 0.48]], [1440, [22, 26, 82, 0.48]],  // 21:00 → night
-  ];
-  function tintAt(min) {
-    for (let i = 0; i < TINT_KEYS.length - 1; i++) {
-      const [t0, c0] = TINT_KEYS[i], [t1, c1] = TINT_KEYS[i + 1];
-      if (min >= t0 && min <= t1) {
-        const f = t1 === t0 ? 0 : (min - t0) / (t1 - t0);
-        return c0.map((v, j) => v + (c1[j] - v) * f);
-      }
-    }
-    return [0, 0, 0, 0];
-  }
-
-  // ---- Input: keyboard + virtual joystick --------------------------------
-  const keys = new Set();
-  addEventListener("keydown", (e) => {
-    if (e.target.tagName === "INPUT" || e.repeat) return;
-    keys.add(e.key.toLowerCase());
-    if (e.key.toLowerCase() === "e") tryTalk();
-    if (e.key.toLowerCase() === "t") state.timeScale = state.timeScale === 1 ? 10 : 1;
-    if (e.key.toLowerCase() === "m") togglePanel(memPanel);
-    if (e.key === "Escape") {
-      memPanel.style.display = "none"; settingsPanel.style.display = "none";
-      if (dialogueOpen) closeDialogue();
-    }
-  });
-  addEventListener("keyup", (e) => keys.delete(e.key.toLowerCase()));
-
-  const joy = { active: false, id: null, bx: 0, by: 0, dx: 0, dy: 0 };
-  canvas.addEventListener("pointerdown", (e) => {
-    if (dialogueOpen) { if (!llmMode) advanceDialogue(); return; }
-    joy.active = true; joy.id = e.pointerId; joy.bx = e.clientX; joy.by = e.clientY;
-    joy.dx = 0; joy.dy = 0;
-    canvas.setPointerCapture(e.pointerId);
-  });
-  canvas.addEventListener("pointermove", (e) => {
-    if (!joy.active || e.pointerId !== joy.id) return;
-    const dx = e.clientX - joy.bx, dy = e.clientY - joy.by;
-    const d = Math.hypot(dx, dy), max = 48;
-    const f = d > 6 ? Math.min(d, max) / max / (d || 1) : 0;
-    joy.dx = dx * f; joy.dy = dy * f;
-  });
-  const endJoy = (e) => { if (e.pointerId === joy.id) { joy.active = false; joy.dx = joy.dy = 0; } };
-  canvas.addEventListener("pointerup", endJoy);
-  canvas.addEventListener("pointercancel", endJoy);
-
-  // ---- Dialogue: Fable 5 free-text when a key is set; canned fallback ----
-  const dlg = document.getElementById("dialogue");
-  const promptEl = document.getElementById("prompt");
-  const talkbtn = document.getElementById("talkbtn");
-  const dlgControls = document.getElementById("dlgcontrols");
-  const dlgInput = document.getElementById("dlginput");
-  const dlgMore = dlg.querySelector(".more");
-  let dialogueOpen = false, llmMode = false, dialogueLines = [], dialogueIdx = 0, dlgBusy = false;
-
-  const LINES = {
-    open_shop:     ["Give me a minute — the ovens barely have their eyes open.",
-                    "First batch goes in at seven sharp. Proud of that, always have been."],
-    tend_shop:     ["Fresh loaves! Well — they will be, once the next batch is out.",
-                    "You're new around here, aren't you? I never forget a face. Usually."],
-    market_gossip: ["You didn't hear it from me, but keep an eye on that stall on the corner.",
-                    "The market's where the real news rises. Bread's just my excuse."],
-    head_home:     ["Long day. My feet are complaining louder than the gulls.",
-                    "Come by the bakery tomorrow — doors open at seven."],
-    wake:          ["*yawns* Bit early for a chat, isn't it?"],
-  };
-
-  // 2.2 so you can talk across the bakery counter
-  function nearestNpc() {
-    let best = null, bestD = 2.2;
-    for (const n of state.npcs) {
-      const d = Math.hypot(state.player.x - n.x, state.player.y - n.y);
-      if (d < bestD) { best = n; bestD = d; }
-    }
-    return best;
-  }
-
-  // Memory panel / settings panel wiring
-  const memPanel = document.getElementById("mempanel");
-  const settingsPanel = document.getElementById("settings");
-  const togglePanel = (p) => {
-    const open = p.style.display === "block";
-    memPanel.style.display = settingsPanel.style.display = "none";
-    p.style.display = open ? "none" : "block";
-  };
-  document.getElementById("membtn").addEventListener("pointerdown", (e) => { e.stopPropagation(); togglePanel(memPanel); });
-  document.getElementById("gearbtn").addEventListener("pointerdown", (e) => { e.stopPropagation(); togglePanel(settingsPanel); });
-
-  const providerSel = document.getElementById("llmprovider");
-  providerSel.value = localStorage.getItem(PROVIDER_KEY) || "auto";
-  providerSel.addEventListener("change", () => {
-    localStorage.setItem(PROVIDER_KEY, providerSel.value);
-    applyLLMProvider();
-    renderMemPanel();
-  });
-  document.getElementById("savekey").addEventListener("click", () => {
-    const ok = document.getElementById("keyinput").value.trim();
-    if (ok) {
-      localStorage.setItem(API_KEY_KEY, ok);
-      SIM.setEmbedder(state, makeOpenAIEmbedder(ok));
-      document.getElementById("keyinput").value = "";
-    }
-    const ak = document.getElementById("anthropickeyinput").value.trim();
-    if (ak) {
-      localStorage.setItem(ANTHROPIC_KEY_KEY, ak);
-      document.getElementById("anthropickeyinput").value = "";
-    }
-    applyLLMProvider();
-    renderMemPanel();
-  });
-  document.getElementById("clearkey").addEventListener("click", () => {
-    localStorage.removeItem(API_KEY_KEY);
-    localStorage.removeItem(ANTHROPIC_KEY_KEY);
-    SIM.setEmbedder(state, null);
-    applyLLMProvider();
-  });
-  document.getElementById("resetsave").addEventListener("click", () => {
-    if (confirm("Wipe the town's save data (memories, clock, positions)?")) {
-      localStorage.removeItem(SAVE_KEY);
-      location.reload();
-    }
-  });
-
-  let lastRetrieval = null;
-  const esc = (s) => s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
-
-  // NPC tabs for the memory panel
-  const tabsEl = document.getElementById("npctabs");
-  state.npcs.forEach((n, i) => {
-    const b = document.createElement("button");
-    b.textContent = n.name;
-    b.addEventListener("click", () => { selNpcIdx = i; renderMemPanel(); });
-    tabsEl.appendChild(b);
-  });
-
-  function renderMemPanel() {
-    const npc = selNpc();
-    const status = document.getElementById("embedstatus");
-    const totalMems = state.npcs.reduce((s, n) => s + n.memories.length, 0);
-    const embedded = state.npcs.reduce((s, n) => s + n.memories.filter((m) => m.embedding).length, 0);
-    status.textContent = `voice: ${state.llmName || (state.llm ? "custom" : "not set")} · ` +
-      `embeddings: ${state.embedder ? "configured" : "not set"} · ` +
-      `memories: ${totalMems} (${embedded} embedded, ${state.embedQueue.length} queued) · ` +
-      `API calls: ${state.modelCalls.embeddings} embed, ${state.modelCalls.fable5} fable5`;
-    if (memPanel.style.display !== "block") return;
-    document.getElementById("memtitle").textContent = `${npc.name}'s memory stream`;
-    for (let i = 0; i < tabsEl.children.length; i++)
-      tabsEl.children[i].style.background = i === selNpcIdx ? "#5a4a8c" : "#3a2f5c";
-    const loaves = npc.inventory.filter((i) => i === "bread_loaf").length;
-    const hungerTag = npc.hunger >= SIM.HUNGER_STARVING ? "famished" : npc.hunger >= SIM.HUNGER_EAT_AT ? "hungry" : "fed";
-    document.getElementById("planview").innerHTML =
-      `<b>${esc(npc.name)}'s plan</b> <span class="meta">(${state.llm && npc.lastPlanDay === state.clock.day && npc.memories.some((m) => m.type === "plan") ? "self-chosen (Fable 5)" : "fallback rhythm"})</span><br>` +
-      `<span class="meta">${npc.coins}¢ · ${hungerTag} (${Math.round(npc.hunger)}/100) · ${loaves} loaf${loaves === 1 ? "" : "s"}` +
-      `${npc.workplace ? " · bakery staff" : ""}${npc.gang ? ` · Mudlark ${npc.gangRank}` : ""}</span><br>` +
-      npc.current_plan.map(([t, , , label]) => `<span class="meta">${t}</span> ${esc(label)}`).join("<br>");
-    const lr = document.getElementById("lastretrieval");
-    if (lastRetrieval) {
-      lr.innerHTML = `<b>Retrieval</b> (${esc(lastRetrieval.who)}) · query: "${esc(lastRetrieval.query)}"` +
-        ` · ${lastRetrieval.usedEmbedding ? "embedded query" : "recency+importance only (no embeddings)"}<br>` +
-        lastRetrieval.results.map((r) =>
-          `<span class="score">${r.score.toFixed(2)}</span> ` +
-          `<span class="meta">(r ${r.recency.toFixed(2)} · i ${r.importance.toFixed(2)} · v ${r.relevance.toFixed(2)})</span> ` +
-          esc(r.memory.text)).join("<br>");
-    }
-    document.getElementById("memlist").innerHTML = npc.memories.slice(-30).reverse().map((m) =>
-      `<div class="mem"><span class="meta">${m.timestamp} · ${m.type} · imp ${m.importance}` +
-      `${m.embedding ? " · ✓emb" : ""}</span><br>${esc(m.text)}</div>`).join("");
-  }
-  setInterval(renderMemPanel, 700);
-
-  async function runRetrievalDemo(npc, queryText) {
-    let queryVec = null;
-    try { queryVec = await SIM.embedText(state, queryText); }
-    catch (e) { console.warn("query embed failed:", e.message); }
-    lastRetrieval = {
-      who: npc.name, query: queryText, usedEmbedding: !!queryVec,
-      results: SIM.retrieveMemories(state, npc, { queryVec, N: 5 }),
-    };
-    renderMemPanel();
-  }
-
-  const GREETINGS = {
-    npc_mara:  null, // uses her activity lines below
-    npc_tomas: "Oh — afternoon. Need something, or just looking?",
-    npc_edith: "Well now, a new face. Come here often? No? You should.",
-    npc_bram:  "Afternoon. New in town? Keep your purse on the inside pocket.",
-    npc_silas: "Fine day for it, friend. Whatever 'it' is for you.",
-    npc_ren:   "You're standing in my spot. ...Kidding. Mostly. What?",
-    npc_pip:   "Oh! Hello! I wasn't doing anything. Why?",
-  };
-  function greetingFor(npc) {
-    if (npc.id === "npc_mara") return (LINES[npc.activity.activity] || LINES.tend_shop)[0];
-    return GREETINGS[npc.id] || "Hello there.";
-  }
-
-  function tryTalk() {
-    if (dialogueOpen) { if (!llmMode) advanceDialogue(); return; }
-    const npc = nearestNpc();
-    if (!npc || npc.activity.activity === "sleep" || npc.talking) {
-      const it = SIM.pickupNearestItem(state); // no one to talk to — grab what's at hand
-      if (it) toast(`picked up ${it.kind.replace(/_/g, " ")}`);
-      return;
-    }
-    talkTarget = npc;
-    llmMode = !!state.llm;
-    dialogueOpen = true; npc.talking = true;
-    npc.dir = state.player.x < npc.x ? "left" : state.player.x > npc.x ? "right"
-            : state.player.y < npc.y ? "up" : "down";
-    dlg.querySelector(".who").textContent = `${npc.name} — ${npc.role} · ${npc.stationLabel || npc.activity.label}`;
-    dlg.style.display = "block";
-    if (llmMode) {
-      npc.conversation = []; // fresh conversation; memories carry the past
-      dlg.querySelector(".line").textContent = greetingFor(npc);
-      dlgControls.style.display = "block";
-      dlgMore.style.display = "none";
-      dlgInput.value = "";
-      dlgInput.focus();
-    } else {
-      // Canned fallback: no Anthropic key configured
-      const seen = [...npc.memories].reverse().find((m) => /player/i.test(m.text));
-      SIM.addMemory(state, npc, "dialogue",
-        `The player stopped to chat while I was ${npc.stationLabel || npc.activity.label}.`,
-        { related_ids: seen ? [seen.id] : [] });
-      runRetrievalDemo(npc, `Chatting with the player while ${npc.activity.label}`);
-      dialogueLines = [greetingFor(npc),
-                       "(canned small talk — add an Anthropic API key in ⚙ settings for real Fable 5 conversation)"];
-      dialogueIdx = 0;
-      dlg.querySelector(".line").textContent = dialogueLines[0];
-      dlgControls.style.display = "none";
-      dlgMore.style.display = "block";
-    }
-  }
-
-  function closeDialogue() {
-    dialogueOpen = false; dlgBusy = false;
-    if (talkTarget) talkTarget.talking = false;
-    talkTarget = null;
-    dlg.style.display = "none";
-  }
-
-  function advanceDialogue() {
-    dialogueIdx++;
-    if (dialogueIdx >= dialogueLines.length) closeDialogue();
-    else dlg.querySelector(".line").textContent = dialogueLines[dialogueIdx];
-  }
-
-  async function sendDialogueLine() {
-    const text = dlgInput.value.trim();
-    const npc = talkTarget;
-    if (!text || dlgBusy || !npc) return;
-    dlgBusy = true;
-    dlgInput.value = "";
-    dlg.querySelector(".line").textContent = "…";
-    try {
-      const result = await SIM.dialogueTurn(state, npc, text);
-      if (!dialogueOpen) return; // player walked away mid-call
-      if (result) {
-        dlg.querySelector(".line").textContent = result.line;
-        (result.applied || []).forEach(toast);
-        lastRetrieval = { who: npc.name, query: text, usedEmbedding: !!state.embedder,
-                          results: result.retrieved.slice(0, 5) };
-        renderMemPanel();
-      } else {
-        dlg.querySelector(".line").textContent = `…${npc.name} seems lost for words. (the model declined or returned nothing)`;
-      }
-    } catch (e) {
-      dlg.querySelector(".line").textContent = `…(dialogue call failed: ${e.message})`;
-    } finally {
-      dlgBusy = false;
-      if (dialogueOpen) dlgInput.focus();
-    }
-  }
-
-  dlg.addEventListener("pointerdown", (e) => { e.stopPropagation(); if (!llmMode) advanceDialogue(); });
-  document.getElementById("dlgsend").addEventListener("click", sendDialogueLine);
-  document.getElementById("dlgleave").addEventListener("click", closeDialogue);
-  dlgInput.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") sendDialogueLine();
-    if (e.key === "Escape") closeDialogue();
-    e.stopPropagation();
-  });
-  talkbtn.addEventListener("pointerdown", (e) => { e.stopPropagation(); tryTalk(); });
-
-  // ---- Main loop -----------------------------------------------------------
-  let zoom = 2;
-  function resize() {
-    canvas.width = innerWidth; canvas.height = innerHeight;
-    zoom = Math.max(2, Math.round(innerHeight / (TILE * 13)));
-    ctx.imageSmoothingEnabled = false;
-  }
-  addEventListener("resize", resize); resize();
-
-  const clockEl = document.getElementById("clock");
-  let last = performance.now(), walkTimer = 0;
-
-  function frame(now) {
-    const dt = Math.min(0.05, (now - last) / 1000); last = now;
-    SIM.tick(state, dt);
-
-    // Player movement
-    const p = state.player;
-    let mx = (keys.has("d") || keys.has("arrowright") ? 1 : 0) - (keys.has("a") || keys.has("arrowleft") ? 1 : 0);
-    let my = (keys.has("s") || keys.has("arrowdown") ? 1 : 0) - (keys.has("w") || keys.has("arrowup") ? 1 : 0);
-    mx += joy.dx; my += joy.dy;
-    const md = Math.hypot(mx, my);
-    p.moving = md > 0.01 && !dialogueOpen;
-    if (p.moving) {
-      const s = p.speed * dt / Math.max(1, md);
-      SIM.moveActor(state.map, p, mx * s, my * s);
-      p.dir = Math.abs(mx) > Math.abs(my) ? (mx > 0 ? "right" : "left") : (my > 0 ? "down" : "up");
-      walkTimer += dt;
-    }
-
-    // Camera
-    const vw = canvas.width / zoom, vh = canvas.height / zoom;
-    const camX = Math.max(0, Math.min(MAP_W * TILE - vw, p.x * TILE - vw / 2));
-    const camY = Math.max(0, Math.min(MAP_H * TILE - vh, p.y * TILE - vh / 2));
-
-    // Draw
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.fillStyle = "#1a1626"; ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.setTransform(zoom, 0, 0, zoom, -camX * zoom, -camY * zoom);
-    ctx.drawImage(mapCanvas, 0, 0);
-
-    // World items on the ground / counters
-    for (const it of state.worldItems) drawItem(ctx, it.x, it.y, it.kind);
-
-    // Actors, y-sorted; everyone visibly holds their latest item
-    const walkFrame = Math.floor(walkTimer * 8) % 2 === 0;
-    const npcFrame = Math.floor(now / 140) % 2 === 0;
-    const held = (inv) => inv.length ? inv[inv.length - 1] : null;
-    const drawHeld = (wx, wy, kind) => {
-      if (!kind) return;
-      ctx.fillStyle = itemColor(kind);
-      ctx.fillRect(Math.round(wx * TILE) + 5, Math.round(wy * TILE) - 3, 4, 4);
-    };
-    const actors = [
-      { y: p.y, draw: () => { drawChar(ctx, p.x, p.y, PAL_PLAYER, p.dir, p.moving && walkFrame, 0);
-          drawHeld(p.x, p.y, held(p.inventory)); } },
-      ...state.npcs.map((n) => ({
-        y: n.y,
-        draw: () => {
-          drawChar(ctx, n.x, n.y, PALETTES[n.id], n.dir, n.moving && npcFrame,
-            n.activity.activity === "sleep" ? 0 : (!n.moving ? Math.sin(now / 400 + n.x) * 0.8 : 0));
-          drawHeld(n.x, n.y, held(n.inventory));
-        },
-      })),
-    ].sort((a, b) => a.y - b.y);
-    for (const a of actors) a.draw();
-
-    // Day/night tint
-    const [tr, tg, tb, ta] = tintAt(state.clock.minutes);
-    if (ta > 0.001) {
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.fillStyle = `rgba(${tr | 0},${tg | 0},${tb | 0},${ta})`;
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.setTransform(zoom, 0, 0, zoom, -camX * zoom, -camY * zoom);
-    }
-
-    // Labels (legibility pillar: always show what Mara is doing)
-    ctx.font = "5px ui-monospace, monospace";
-    ctx.textAlign = "center";
-    const label = (wx, wy, text, color) => {
-      const w = ctx.measureText(text).width + 4;
-      ctx.fillStyle = "rgba(20,16,38,.75)";
-      ctx.fillRect(wx * TILE - w / 2, wy * TILE, w, 7);
-      ctx.fillStyle = color; ctx.fillText(text, wx * TILE, wy * TILE + 5);
-    };
-    for (const b of state.buildings) {
-      let tag = "";
-      if (b.id === "building_bakery") {
-        // "Open" only when a staffer is actually on duty — the visible
-        // consequence of an arrest or a chosen day off.
-        if (!SIM.isOpen(b, state.clock.minutes)) tag = " · closed";
-        else tag = SIM.bakeryOnDuty(state) ? " · open" : " · SHUT (no baker)";
-      } else if (b.open_hours && !SIM.isOpen(b, state.clock.minutes)) tag = " · closed";
-      label(b.rect.x + b.rect.w / 2, b.rect.y - 0.9, b.name + tag,
-        tag.includes("SHUT") ? "#ff9a7a" : "#f2ead8");
-    }
-    for (const n of state.npcs) {
-      const bubble = bubbles.get(n.id);
-      if (bubble && bubble.until > now) {
-        // speech bubble takes priority over the activity label
-        label(n.x, n.y - 1.9, `${n.name}: ${bubble.text.length > 46 ? bubble.text.slice(0, 44) + "…" : bubble.text}`, "#bfe3ff");
-      } else {
-        if (bubble) bubbles.delete(n.id);
-        label(n.x, n.y - 1.6,
-          n.activity.activity === "sleep" ? `${n.name} · z z z`
-            : `${n.name} · ${n.stationLabel || n.activity.label}`, "#ffcf6e");
-      }
-    }
-
-    // Joystick overlay
-    if (joy.active) {
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.strokeStyle = "rgba(242,234,216,.5)"; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(joy.bx, joy.by, 48, 0, 7); ctx.stroke();
-      ctx.fillStyle = "rgba(242,234,216,.6)";
-      ctx.beginPath(); ctx.arc(joy.bx + joy.dx * 48, joy.by + joy.dy * 48, 16, 0, 7); ctx.fill();
-    }
-
-    // HUD
-    clockEl.textContent = `Day ${state.clock.day} — ${SIM.fmtClock(state.clock.minutes)}` +
-                          (state.timeScale !== 1 ? `  ×${state.timeScale}` : "");
-    const nearby = nearestNpc();
-    const canTalk = nearby && nearby.activity.activity !== "sleep" && !nearby.talking && !dialogueOpen;
-    const nearItem = !canTalk && !dialogueOpen &&
-      state.worldItems.find((it) => Math.hypot(it.x - p.x, it.y - p.y) <= 1.6);
-    promptEl.style.display = canTalk || nearItem ? "block" : "none";
-    if (canTalk) promptEl.textContent = `E — talk to ${nearby.name}`;
-    else if (nearItem) promptEl.textContent = `E — pick up ${nearItem.kind.replace(/_/g, " ")}`;
-    talkbtn.style.display = canTalk && "ontouchstart" in window ? "flex" : "none";
-    document.getElementById("playerchip").textContent =
-      `You — ${p.role}${p.faction ? ` · ${p.faction === "police" ? "police" : "Mudlarks"}` : ""}` +
-      (p.workplace === SIM.BUILDINGS[0].id ? " · bakery staff" : "") +
-      ` · ${p.coins}¢` +
-      (p.inventory.length ? ` · ${p.inventory.map((i) => i.replace(/_/g, " ")).join(", ")}` : "");
-
-    requestAnimationFrame(frame);
-  }
-  requestAnimationFrame(frame);
-})();
+/* ---------- loop ---------- */
+newWorld();
+let last=performance.now();
+function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;
+  if(started&&!document.querySelector('.modal.on'))update(dt);else clock+=0;
+  draw(now/1000);
+  if(joy&&joy.m>8){ctx.setTransform(DPR,0,0,DPR,0,0);ctx.strokeStyle='rgba(255,255,255,.5)';ctx.lineWidth=2;ctx.beginPath();ctx.arc(joy.x,joy.y,34,0,TAU);ctx.stroke();
+    const k=Math.min(1,34/joy.m);ctx.fillStyle='rgba(255,255,255,.55)';ctx.beginPath();ctx.arc(joy.x+joy.dx*k,joy.y+joy.dy*k,13,0,TAU);ctx.fill()}
+  if(started)ui(dt);
+  requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
 </script>
 </body>
 </html>
