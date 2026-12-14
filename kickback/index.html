@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#100f36">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" href="./icon.svg">
+<link rel="manifest" href="./manifest.webmanifest">
+<title>Kickback • Skyline Festival</title>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud" hidden>
+  <div id="score"></div><div id="carry" hidden></div><div id="hit"></div><div id="timing"></div><div id="goalDetails"></div>
+  <div id="mate"></div><div id="arrow">◆</div><div id="moves"></div><div id="net"></div><div id="tip"></div>
+  <div id="touch"><div id="pad"><i></i></div><div id="actions"></div></div>
+</div>
+<main></main><nav></nav><div id="toast" hidden></div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

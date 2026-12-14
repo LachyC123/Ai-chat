@@ -1,0 +1,10 @@
+{
+  "name": "Kickback • Skyline Festival",
+  "short_name": "Kickback",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#100f36",
+  "theme_color": "#100f36",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}
