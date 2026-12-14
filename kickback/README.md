@@ -41,6 +41,10 @@ Use the round ability button above the action buttons, press **G**, or press **Y
 
 All ability numbers live in `src/sim/kits.js`.
 
+## Art
+
+Character, ability, victory and defeat portraits, training scenes, the squad shot and the app icon were made with fal.ai (FLUX Kontext), using the original athlete cards as references so every piece keeps the same characters and style.
+
 ## Play with friends
 
 1. One player taps **Play with Friends → Host a room** and reads out the 4-letter room code.

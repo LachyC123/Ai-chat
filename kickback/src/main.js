@@ -159,6 +159,7 @@ function show(name) {
   playing = false;
   main.hidden = false;
   main.className = name === 'home' ? 'home' : '';
+  main.dataset.screen = name;
   hud.hidden = true;
   navBar();
   const panel = (title, body) => (main.innerHTML = '<section class="panel"><h2>' + title + '</h2>' + body + '</section>');
@@ -178,7 +179,7 @@ function show(name) {
   if (name === 'train') {
     const desc = ['Pass and finish with your partner', 'Chain wall runs and air dashes', 'Find the gold timing window', 'Cover both posts', 'Jump to meet the cyan ring', 'Switch your partner’s shot', 'Sell the kick and let it fly', 'Each save raises the pace'];
     main.innerHTML = '<section class="academy"><header><h2>Training</h2>' + back + '</header><div>' +
-      DRILLS.map((d, i) => btn('d' + i, '<i>0' + (i + 1) + '</i><span>' + d + '<small>' + desc[i] + (T.records?.[i] ? '　◆ ' + T.records[i] : '') + '</small></span>')).join('') +
+      DRILLS.map((d, i) => btn('d' + i, '<img class="art" alt="" src="' + asset('drill' + i + '.webp') + '"><i>0' + (i + 1) + '</i><span>' + d + '<small>' + desc[i] + (T.records?.[i] ? '　◆ ' + T.records[i] : '') + '</small></span>')).join('') +
       '</div></section>';
   }
   if (name === 'athlete') {
@@ -219,7 +220,7 @@ function show(name) {
     main.innerHTML = '<section class="panel result"><div class="report"><small>SOLARA HEIGHTS　 /　 FINAL</small><h2>' + (won ? 'Victory!' : 'Defeat') + '</h2><div class="finalScore"><b>' + N.score[0] + '</b> — <b>' + N.score[1] + '</b></div><div class="stats">' +
       stats.map(([l, v]) => '<span><b>' + v + '</b>' + l + '</span>').join('') + '</div>' +
       (role === 'client' ? '<p>Waiting for the host…</p>' : btn(role === 'host' ? 'toLobby' : 'play', role === 'host' ? 'Back to lobby' : 'Rematch', 'selected')) + btn('leave', 'Main menu') +
-      '</div><figure><img src="' + asset(NAMES[roster?.[ME]?.body ?? T.id].toLowerCase() + '-card.webp') + '"><figcaption>' + slotName(ME) + '</figcaption></figure></section>';
+      '</div><figure class="' + (won ? 'won' : 'lost') + '"><img src="' + asset(NAMES[roster?.[ME]?.body ?? T.id].toLowerCase() + (won ? '-win' : '-lose') + '.webp') + '"><figcaption>' + slotName(ME) + '</figcaption></figure></section>';
   }
   if (name === 'friends') {
     panel('Play with Friends',
@@ -423,6 +424,7 @@ function onEvent(kind, who = -1, extra = {}) {
   audio?.hit(3900, 0.075, 0.07);
   if (goal) {
     const ours = N.goal === myTeam();
+    if (ours && N.mode < 0 && who >= 0 && N.ps[who].team === N.goal) scorerCard(who);
     if (N.mode < 0) snd('fanfare', ours ? 0.52 : 0.28, ours ? 1 : 0.86);
     for (let e = 0; e < 15; e++) audio?.hit(1200 + e * 96, 0.18, 0.057, Math.sin(e * 43), e * 0.054);
     if (N.mode < 0) {
@@ -448,7 +450,7 @@ function onEvent(kind, who = -1, extra = {}) {
 // Super-move banner: the athlete's ability art sweeps across the screen when you cast.
 function cutIn(kit) {
   const el = $('#cutin');
-  if (T.reduce) return;
+  if (T.reduce || !playing) return;
   el.querySelector('img').src = asset(kit.ability.key + '-art.webp');
   el.querySelector('small').textContent = kit.role.toUpperCase() + '　•　ABILITY';
   el.querySelector('b').textContent = kit.ability.name;
@@ -463,8 +465,26 @@ function cutIn(kit) {
   ], { duration: 1000 });
   a.onfinish = () => (el.hidden = true);
 }
+// Goal: the scorer's victory art swings in from the right while the crowd goes off.
+function scorerCard(who) {
+  const el = $('#scorer');
+  if (T.reduce || !playing) return;
+  const body = roster?.[who]?.body ?? N.ps[who].kit, kit = KITS[body];
+  el.querySelector('img').src = asset(NAMES[body].toLowerCase() + '-win.webp');
+  el.querySelector('small').textContent = (who === ME ? 'YOU SCORED' : 'SCORER') + '　•　' + kit.role.toUpperCase();
+  el.querySelector('b').textContent = slotName(who);
+  el.style.setProperty('--kc', kit.color);
+  el.hidden = false;
+  el.getAnimations().forEach((a) => a.cancel());
+  el.animate([
+    { transform: 'translateX(130%) rotate(6deg)', opacity: 0, easing: 'cubic-bezier(.2,.9,.3,1.15)' },
+    { transform: 'translateX(0) rotate(-3deg)', opacity: 1, offset: 0.14 },
+    { transform: 'translateX(-2%) rotate(-3deg)', opacity: 1, offset: 0.85, easing: 'cubic-bezier(.6,0,.9,.5)' },
+    { transform: 'translateX(130%) rotate(4deg)', opacity: 0 },
+  ], { duration: 2100 }).onfinish = () => (el.hidden = true);
+}
 // Preload the art so the first cast never shows an empty banner.
-KITS.forEach((k) => { new Image().src = asset(k.ability.key + '-art.webp'); });
+KITS.forEach((k, i) => { new Image().src = asset(k.ability.key + '-art.webp'); new Image().src = asset(NAMES[i].toLowerCase() + '-win.webp'); });
 
 // Ability moments. Returns true when the event was an ability event.
 function onAbility(kind, who, extra, mine, ally, snd) {
