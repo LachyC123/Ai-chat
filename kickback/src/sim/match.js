@@ -23,6 +23,9 @@ export const BOT_REACH = 1.62;
 export const HUMAN_REACH = [1.72, 1.98, 2.22];
 export const DIVE_BONUS = 0.75;
 export const KICK_WINDOW = 0.2; // active kick time for humans (was 0.14)
+export const KICK_BUFFER = 0.34; // a kick pressed up to this early stays live until the ball arrives
+// Humans are a touch quicker than bots so chasing a ball down is always in your hands.
+export const HUMAN_RUN = 10, HUMAN_SPRINT = 13, HUMAN_CARRY = 8.5;
 export const ASSIST_PULL = [0, 0.3, 0.55];
 // Possession balance.
 export const CARRY_TIME = 2.6; // seconds a carrier may hold the ball before fumbling it
@@ -132,7 +135,9 @@ export function movePlayer(n, input, human = false) {
     if (r.slide && n.y > 0) n.vy = -22;
     else if (r.slide && n.slide < -0.3) n.slide = 0.32;
     if (n.burst <= 0) {
-      let top = n.slide > 0 ? 16 : n.carry ? CARRY_TOP : r.sprint || walling ? 12 : 9;
+      let top = n.slide > 0 ? 16
+        : n.carry ? (human ? HUMAN_CARRY : CARRY_TOP)
+          : r.sprint || walling ? (human ? HUMAN_SPRINT : 12) : human ? HUMAN_RUN : 9;
       if (n.recover > 0) top *= 0.35;
       if (n.stun > 0) top *= 0.3;
       // Humans get a snappier response curve (faster acceleration, quicker stops).
@@ -155,9 +160,10 @@ export function movePlayer(n, input, human = false) {
   }
   if ((r.kick || r.fake) && n.cd <= 0 && n.dive <= 0) {
     n.feint = r.fake;
-    n.kickMax = human ? KICK_WINDOW : 0.14;
+    // An early press is buffered: the kick stays live until the ball arrives (kickHold).
+    n.kickMax = human ? Math.max(KICK_WINDOW, r.kickHold || 0) : 0.14;
     n.kick = r.fake ? 0 : n.kickMax;
-    n.cd = human ? 0.3 : 0.27;
+    n.cd = human ? 0.22 : 0.27;
     n.pose = 0.29;
   }
 }
@@ -274,7 +280,8 @@ export class Match {
     this.carrier = i;
     this.last = i;
     this.dribble = false;
-    this.safeUntil = this.time + (kind === 'RECOVER!' ? 0.45 : stolen ? 1.0 : 0.23);
+    // Humans get a beat of breathing room after winning the ball.
+    this.safeUntil = this.time + (kind === 'RECOVER!' ? 0.45 : stolen ? 1.0 : 0.23) + (this.isBot(i) ? 0 : 0.3);
     this.hold = CARRY_TIME;
     this.carryStart = this.time;
     r.meet = 0;
@@ -430,10 +437,19 @@ export class Match {
     const corner = [3.1, 3.9, 4.4, 4.6][this.level] ?? 4.6;
     const keeper = this.keeperOf(r.team ^ 1);
     const f = this.fwd(e, r);
-    const tx = bot ? (keeper.x > 0 ? -corner : corner) : e.x * 4.9;
+    const tx = bot ? (keeper.x > 0 ? -corner : corner) : this.aimFor(n, e);
     this.launch(r.team, tx, bot ? 2.45 : f > 0.3 ? 4 : 1.6, charged, b.speed,
-      this.curveFor(n, tx, bot ? 0.55 + 0.15 * this.level : 1));
+      this.curveFor(n, tx, bot ? 0.35 + 0.15 * this.level : 1));
     this.event(this.firstTime ? 'FIRST TIME!' : charged ? 'COMBO!' : 'SHOT!', n);
+  }
+
+  // Where a human's strike goes. A deliberate sideways stick picks the side; a centred stick
+  // finds the open side of the goal instead of hitting it straight back at the keeper.
+  aimFor(n, inp, width = 4.9) {
+    if (Math.abs(inp.x) >= 0.25) return inp.x * width;
+    const keeper = this.keeperOf(this.ps[n].team ^ 1);
+    const side = Math.abs(keeper.x) > 0.4 ? -Math.sign(keeper.x) : this.b.x > 0 ? -1 : 1;
+    return side * width * 0.72;
   }
 
   // Swerve for a strike by slot n aimed at tx: the ball starts away from the target and bends in.
@@ -519,7 +535,7 @@ export class Match {
         const inp = this.looseInput?.[i] || emptyInput();
         const f = human ? this.fwd(inp, p) : 1;
         const keeper = this.keeperOf(p.team ^ 1);
-        const tx = human ? inp.x * 4.9 : (keeper.x > 0 ? -3.6 : 3.6);
+        const tx = human ? this.aimFor(i, inp) : (keeper.x > 0 ? -3.6 : 3.6);
         p.kick = 0; p.strike = 0.24; p.pose = 0.22;
         this.stats[i].recoveries++;
         this.launch(p.team, tx, human ? (f > 0.3 ? 4 : 1.6) : 2, false, b.speed, this.curveFor(i, tx, human ? 1 : 0.7));
@@ -643,9 +659,9 @@ export class Match {
       if (this.carrier >= 0 && t.team !== r.team && this.mode < 0 && this.time >= this.safeUntil && r.stun <= 0) {
         // Challenge after a level-based read of the carrier: poke up close, slide from a bit further.
         const d = Math.hypot(t.x - r.x, t.z - r.z);
-        const read = this.time - this.carryStart > ([0.7, 0.55, 0.42, 0.3][this.level] ?? 0.42);
-        if (read && d < POKE_REACH - 0.05 && r.cd <= 0 && Math.random() < ([0.04, 0.06, 0.09, 0.12][this.level] ?? 0.09)) o.kick = true;
-        else if (read && d < SLIDE_REACH + 0.25 && d > 0.9 && r.slide < -0.3 && Math.random() < ([0.015, 0.03, 0.045, 0.06][this.level] ?? 0.04)) o.slide = true;
+        const read = this.time - this.carryStart > ([0.95, 0.75, 0.55, 0.4][this.level] ?? 0.55);
+        if (read && d < POKE_REACH - 0.05 && r.cd <= 0 && Math.random() < ([0.025, 0.04, 0.07, 0.1][this.level] ?? 0.07)) o.kick = true;
+        else if (read && d < SLIDE_REACH + 0.25 && d > 0.9 && r.slide < -0.3 && Math.random() < ([0.01, 0.02, 0.035, 0.05][this.level] ?? 0.03)) o.slide = true;
       }
       if (this.carrier === n && this.mode < 0) {
         // Carrier: juke a defender closing from in front.
@@ -713,9 +729,9 @@ export class Match {
     const human = !this.isBot(t);
     const spread = [0.55, 0.75, 0.9, 1][this.level] ?? 1;
     const f = human ? this.fwd(inp, a) : 0;
-    const tx = human ? inp.x * (diveSave ? 3.4 : 4.9) : (Math.random() - 0.5) * 9.8 * spread;
-    // Perfect contact puts the most whip on it; dive saves are mostly blocks.
-    const whip = human ? (diveSave ? 0.35 : perfect ? 1.2 : 0.95) : 0.45 + 0.4 * spread * Math.random();
+    const tx = human ? this.aimFor(t, inp, diveSave ? 3.4 : 4.9) : (Math.random() - 0.5) * 9.8 * spread;
+    // Perfect contact puts the most whip on it; dive saves are mostly blocks. Bot curve scales with level.
+    const whip = human ? (diveSave ? 0.35 : perfect ? 1.2 : 0.95) : (0.25 + 0.15 * this.level) + 0.3 * spread * Math.random();
     this.launch(
       a.team,
       tx,
@@ -794,6 +810,7 @@ export class Match {
       else {
         const inp = { ...emptyInput(), ...(inputs[e] || {}) };
         tryDive(this, e, inp);
+        kickBuffer(this, e, inp);
         assistInput(this, e, inp);
         movePlayer(this.ps[e], inp, true);
       }
@@ -881,18 +898,27 @@ export function assistInput(m, slot, inp) {
   inp.x = clamp(inp.x + (want - inp.x) * pull, -1, 1);
 }
 
-// Pressing kick with the ball just out of reach launches a dive toward it.
-export function tryDive(m, slot, inp) {
+// Where a dive would go right now (or null). Diving is deliberate: it's on the Slide/Dive button.
+export function diveCue(m, slot) {
   const p = m.ps[slot];
-  if (!inp.kick || p.cd > 0 || p.dive > 0 || p.carry || p.y > 0.6 || m.mode === 6 || m.mode === 0 || m.mode === 1) return false;
-  if (m.b.team === p.team) return false;
+  if (p.cd > 0 || p.dive > 0 || p.carry || p.y > 0.6 || m.mode === 6 || m.mode === 0 || m.mode === 1) return null;
+  if (m.b.team === p.team) return null;
   const hit = intercept(m, slot);
-  if (!hit || hit.seconds < 0.03 || hit.seconds > 0.45) return false;
+  if (!hit || hit.seconds < 0.03 || hit.seconds > 0.5) return null;
   const reach = m.reachOf(slot);
   const dx = hit.x - p.x;
   const height = hit.y - (p.y + 1.1);
   const need = Math.hypot(dx, Math.max(0, height - 0.6));
-  if (need < reach * 0.85 || need > reach + 3.4) return false;
+  if (need < reach * 0.6 || need > reach + 3.4) return null;
+  return { hit, dx, height };
+}
+
+// Pressing Dive (the slide button) as a shot comes in launches a full-stretch dive toward it.
+export function tryDive(m, slot, inp) {
+  if (!inp.slide) return false;
+  const cue = diveCue(m, slot);
+  if (!cue) return false;
+  const p = m.ps[slot], { hit, dx, height } = cue;
   const time = Math.max(hit.seconds, 0.14);
   const travel = dx - Math.sign(dx) * 0.55;
   p.vx = clamp(travel / time, -18, 18);
@@ -907,8 +933,21 @@ export function tryDive(m, slot, inp) {
   p.feint = false;
   p.burst = 0;
   m.event('DIVE', slot);
+  inp.slide = false;
   inp.kick = false;
   return true;
+}
+
+// A kick pressed a little early (ball arriving within KICK_BUFFER) stays live until contact,
+// instead of whiffing and locking the player out on cooldown.
+export function kickBuffer(m, slot, inp) {
+  if (!inp.kick || m.carrier >= 0 || m.receiver >= 0 || m.loose) return;
+  const p = m.ps[slot];
+  if (p.cd > 0) return;
+  const hit = intercept(m, slot);
+  if (!hit || hit.seconds <= KICK_WINDOW - 0.04 || hit.seconds > KICK_BUFFER) return;
+  if (Math.abs(hit.x - p.x) > m.reachOf(slot) + 2) return;
+  inp.kickHold = hit.seconds + 0.07;
 }
 
 // HUD / input cues. 'poke' or 'slide' when slot can challenge the rival carrier right now.

@@ -1,5 +1,5 @@
 import { Peer } from 'peerjs';
-import { DT, clamp, emptyInput, movePlayer, tryDive, assistInput, looseBall } from '../sim/match.js';
+import { DT, clamp, emptyInput, movePlayer, tryDive, kickBuffer, assistInput, looseBall } from '../sim/match.js';
 
 const PREFIX = 'kickback-v2-room-';
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -264,6 +264,7 @@ export class ClientMirror {
       if (m.carrier === this.slot) Object.assign(local, { kick: false, pass: false });
       if (m.carrier !== this.slot) {
         tryDive(m, this.slot, local);
+        kickBuffer(m, this.slot, local);
         assistInput(m, this.slot, local);
       }
       movePlayer(me, local, true);

@@ -26,7 +26,10 @@ function human(m, i) {
   if (h) {
     // human imprecision: only moves halfway with 150ms reaction
     if (h.seconds < 0.9) inp.x = Math.max(-1, Math.min(1, (h.x - p.x) * 0.25));
-    if (Math.abs(h.seconds - 0.05 - (Math.random()*0.12 - 0.06)) < DT) inp.kick = true;
+    // Kick around the arrival (sometimes early, which the buffer should rescue); dive at balls out of reach.
+    if (Math.abs(h.seconds - 0.05 - (Math.random()*0.3 - 0.06)) < DT) {
+      if (Math.abs(h.x - p.x) > m.reachOf(i)) inp.slide = true; else inp.kick = true;
+    }
   }
   inp.z = Math.max(-1, Math.min(1, (16 * p.side - p.z)));
   return inp;

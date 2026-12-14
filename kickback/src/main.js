@@ -1,5 +1,5 @@
 import './style.css';
-import { Match, DT, DRILLS, emptyInput, intercept, clamp, CATCH_LIMIT, CARRY_TIME, tackleCue, looseDist } from './sim/match.js';
+import { Match, DT, DRILLS, emptyInput, intercept, clamp, CATCH_LIMIT, CARRY_TIME, tackleCue, looseDist, diveCue } from './sim/match.js';
 import { createAudio } from './audio.js';
 let NET = null; // networking is loaded on demand
 const loadNet = async () => (NET ??= await import('./net/net.js'));
@@ -65,9 +65,10 @@ function rumble(ms) {
 // ---------------------------------------------------------------- Camera rig
 const rot = (x, z, a) => { const c = Math.cos(a), s = Math.sin(a); return { x: c * x - s * z, z: s * x + c * z }; };
 const rig = {
-  yaw: 0, pitch: 0, tracking: true, base: 0,
-  reset(base = this.base) { this.base = base; this.yaw = base; this.pitch = 0; this.tracking = true; },
-  rotate(dx, dy) { this.tracking = false; this.yaw += dx; this.pitch = clamp(this.pitch + dy, -0.32, 0.76); },
+  // pref: the player's Ball Cam choice. A drag only borrows the camera; it hands back after a moment.
+  yaw: 0, pitch: 0, tracking: true, pref: true, lastLook: 0, base: 0,
+  reset(base = this.base) { this.base = base; this.yaw = base; this.pitch = 0; this.tracking = this.pref; },
+  rotate(dx, dy) { this.tracking = false; this.lastLook = performance.now(); this.yaw += dx; this.pitch = clamp(this.pitch + dy, -0.32, 0.76); },
   follow(dx, dz, dt, slow) {
     if (!this.tracking) return;
     if (Math.hypot(dx, dz) > 1.1) {
@@ -87,7 +88,7 @@ const rig = {
 let world = null;
 let N = new Match();
 // Test hook (?debug): exposes the live match for automated browser checks.
-if (new URLSearchParams(location.search).has('debug')) window.__kb = { get N() { return N; }, get stick() { return [stickX, stickY, padId]; }, get yaw() { return rig.yaw; } };
+if (new URLSearchParams(location.search).has('debug')) window.__kb = { get N() { return N; }, get stick() { return [stickX, stickY, padId]; }, get yaw() { return rig.yaw; }, get cam() { return rig.tracking; } };
 let playing = false, screen = '', inMatch = false, rebind = -1;
 let ME = 0;
 let session = null, role = 'solo', mirror = null, roster = null; // roster: per-slot {name, body}
@@ -107,7 +108,7 @@ function camButton() {
   b.innerHTML = '<span class="lens">◉</span> BALL CAM <b>' + (rig.tracking ? 'ON' : 'OFF') + '</b>';
 }
 function toggleCam() {
-  rig.tracking = !rig.tracking;
+  rig.pref = rig.tracking = !rig.tracking;
   camButton();
 }
 function navBar() {
@@ -173,7 +174,7 @@ function show(name) {
   }
   if (name === 'keys') {
     panel('Controls',
-      '<p><b>Saving:</b> watch the gold ring close in on the ball — kick as it locks on. Kick when the ball is just out of reach to <b>dive</b>. Save assist helps you stop on the ball’s line while you steer — it never moves you by itself.</p>' +
+      '<p><b>Saving:</b> watch the gold ring close in on the ball — kick as it locks on. Kick a touch early and it still lands — it holds until the ball arrives. When a shot is out of reach, the Slide button becomes <b>Dive</b>. A centred stick aims for the open side of the goal; push left or right to pick a corner. Save assist helps you stop on the ball’s line while you steer — it never moves you by itself.</p>' +
       '<p>Tap or click to volley. C catches below 26 m/s and cools the ball by 20%. V passes or calls for a pass. Tap Kick in the final moments of a pass to shoot first time. A cyan ring signals a high ball. Carry for three seconds or run across the goal line. Each volley adds 7% speed; two passes add +16% then +24%. Drag to look around. Right click to fake. Controller: A jump, B dash, X slide, RT volley, LT fake, RB sprint, LB catch, D-pad up pass, Y ball cam. Select a key to change it.</p>' +
       ['Forward', 'Back', 'Left', 'Right', 'Jump', 'Dash', 'Slide', 'Sprint', 'Tracking', 'Volley', 'Feint'].map((k, i) => btn('k' + i, k + '　' + T.keys[i])).join('') +
       btn('settings', 'Back'));
@@ -610,8 +611,6 @@ document.addEventListener('visibilitychange', () => {
 addEventListener('blur', () => keys.clear());
 oncontextmenu = (e) => e.preventDefault();
 
-// Is a kick meaningful right now? Used to fire touch kicks on finger-down with zero delay.
-const kickMatters = () => N.carrier === ME || N.receiver === ME || !!intercept(N, ME) || N.kickCue(ME) || !!tackleCue(N, ME) || looseDist(N, ME) < 5;
 const pad = $('#pad');
 canvas.addEventListener('pointerdown', (e) => {
   if (!playing) return;
@@ -633,23 +632,26 @@ canvas.addEventListener('pointerdown', (e) => {
   if (e.button !== 0) return;
   e.preventDefault();
   canvas.setPointerCapture(e.pointerId);
-  const instant = e.pointerType !== 'touch' || kickMatters();
-  if (instant) taps.add('kick');
+  // Kick on finger-down, every time: the moment you touch is the moment you strike.
+  const instant = true;
+  taps.add('kick');
   look = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false, kicked: instant };
 });
 canvas.addEventListener('pointermove', (e) => {
   if (!playing) return;
   if (e.pointerId === padId) {
     const dx = e.clientX - padOrigin.x, dy = e.clientY - padOrigin.y, r = Math.hypot(dx, dy), max = 46;
+    // Small dead zone, then full speed (and sprint) well before the edge of the pad.
+    const mag = clamp((r / max - 0.08) / 0.7, 0, 1);
+    stickX = r ? (dx / r) * mag : 0;
+    stickY = r ? (dy / r) * mag : 0;
     const k = r > max ? max / r : 1;
-    stickX = clamp((dx * k) / max, -1, 1);
-    stickY = clamp((dy * k) / max, -1, 1);
-    $('#pad i').style.transform = 'translate(' + stickX * 32 + 'px,' + stickY * 32 + 'px)';
+    $('#pad i').style.transform = 'translate(' + (dx * k * 32) / max + 'px,' + (dy * k * 32) / max + 'px)';
     return;
   }
   if (look?.id !== e.pointerId) return;
   const dx = e.clientX - look.x, dy = e.clientY - look.y;
-  if (!look.moved && Math.hypot(dx, dy) < 6) return;
+  if (!look.moved && Math.hypot(dx, dy) < (e.pointerType === 'touch' ? 16 : 6)) return;
   look.moved = true;
   look.x = e.clientX;
   look.y = e.clientY;
@@ -723,7 +725,7 @@ function pollPad(dt) {
 }
 function readInput() {
   const k = (i) => Number(keys.has(T.keys[i]));
-  const inp = { ...emptyInput(), x: k(3) - k(2) || stickX, z: k(1) - k(0) || stickY, sprint: !!k(7) || !!padPrev[5] || Math.hypot(stickX, stickY) > 0.9 };
+  const inp = { ...emptyInput(), x: k(3) - k(2) || stickX, z: k(1) - k(0) || stickY, sprint: !!k(7) || !!padPrev[5] || Math.hypot(stickX, stickY) > 0.97 };
   for (const t of ['kick', 'fake', 'dash', 'slide', 'jump', 'catch', 'pass']) inp[t] = taps.has(t);
   taps.clear();
   return Object.assign(inp, rot(inp.x, inp.z, rig.yaw));
@@ -791,8 +793,9 @@ function drawHud(replaying, view) {
   label2(passB, carrying ? 'Pass' : 'Call');
   label2(kickB, firstTime ? 'Volley' : holding ? 'Shoot' : tackle === 'poke' ? 'Poke' : strike ? 'Strike' : 'Kick');
   label2(dashB, holding && N.mode < 0 ? 'Juke' : 'Dash');
-  label2(slideB, tackle ? 'Tackle' : 'Slide');
-  slideB.classList.toggle('cue', tackle === 'slide');
+  const dive = !replaying && !!diveCue(N, ME);
+  label2(slideB, tackle ? 'Tackle' : dive ? 'Dive' : 'Slide');
+  slideB.classList.toggle('cue', tackle === 'slide' || dive);
   dashB.disabled = holding && !p.dash;
   passB.disabled = (N.passes >= 2 && N.b.team === mine) || N.receiver === ME;
   catchB.disabled = holding || hot || N.loose || N.receiver >= 0 || (N.carrier >= 0 && N.carrier !== ME);
@@ -800,7 +803,7 @@ function drawHud(replaying, view) {
     const tip = N.mode === 0 && N.carrier < 0 && N.receiver < 0 ? 'SHOT IN FLIGHT'
       : firstTime ? 'KICK FOR A FIRST-TIME SHOT'
         : hit?.jump ? 'JUMP TO THE CYAN RING'
-          : hit && Math.abs(hit.x - p.x) > N.reachOf(ME) + 0.2 && hit.seconds < 0.45 ? 'KICK TO DIVE!'
+          : dive && Math.abs(hit.x - p.x) > N.reachOf(ME) ? 'OUT OF REACH — HIT DIVE!'
             : hit && Math.abs(hit.x - p.x) > 1.55 ? ((hit.x > p.x) === (mine === 0) ? 'MOVE RIGHT　 »' : '«　 MOVE LEFT')
               : N.loose ? (strike ? 'RUN OVER IT　 •　 KICK TO STRIKE FIRST TIME' : 'LOOSE BALL　 —　 GET TO IT!')
                 : N.dribble ? 'PASS FOR SPEED　 •　 KICK TO SHOOT'
@@ -843,6 +846,8 @@ function frame(now) {
   frameDt = dt;
   if (document.hidden) return;
   pollPad(dt);
+  // A look-around drag hands the camera back to Ball Cam once the finger has been still for a moment.
+  if (playing && rig.pref && !rig.tracking && now - rig.lastLook > 1100) { rig.tracking = true; camButton(); }
   if (screen === 'inspect' && world) {
     inspectMatch.time += dt;
     inspectMatch.ps[0].run = +inspectRun;
@@ -893,7 +898,7 @@ function frame(now) {
     const dz = (s.z - N.b.z) * s.side;
     if (T.sound && before.incoming && !before.wait && before.dz > 5 && dz <= 5 && N.b.speed > 18 && N.mode !== 1) audio?.play('cross', 0.27, 0.9 + N.b.speed / 95);
     if (before.wait) {
-      if (before.goal >= 0 && N.goal < 0) { replay = []; replayAt = 0; if (rig.tracking) rig.reset(); }
+      if (before.goal >= 0 && N.goal < 0) { replay = []; replayAt = 0; rig.reset(); }
       if (T.sound && N.mode < 0 && N.goal < 0 && before.waitCeil !== Math.ceil(N.wait) && N.wait > 0) audio?.play('ready', 0.45, 1.5 - 0.2 * before.waitCeil);
       if (N.mode < 0 && N.goal < 0 && N.wait <= 0 && T.sound) audio?.play('kickoff', 0.29);
       continue;
