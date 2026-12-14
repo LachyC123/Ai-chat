@@ -1,5 +1,5 @@
 import { Peer } from 'peerjs';
-import { DT, clamp, emptyInput, movePlayer, tryDive, kickBuffer, assistInput, looseBall } from '../sim/match.js';
+import { DT, clamp, emptyInput, movePlayer, tryDive, kickBuffer, assistInput, looseBall, useAbility, tickAbility } from '../sim/match.js';
 
 const PREFIX = 'kickback-v2-room-';
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -152,7 +152,9 @@ const OWN = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'run', 'stride', 'pose', 'slide', 
   'dive', 'diveDir', 'land', 'lift', 'jumps', 'dash', 'recover', 'reach', 'wall', 'refresh', 'grace', 'buffer', 'juke'];
 // Fields the host decides for everyone.
 const GAME = ['carry', 'trap', 'throwing', 'turn', 'drive', 'meet', 'lean', 'cheer', 'strike', 'stun'];
-const PLAYER = [...OWN, ...GAME];
+// Ability state is decided by the host, but a client predicts its own activation for a moment.
+const ABIL = ['cool', 'abil', 'armed', 'domeX', 'domeZ'];
+const PLAYER = [...OWN, ...GAME, ...ABIL];
 const MATCH = ['hits', 'best', 'time', 'wait', 'goal', 'over', 'shot', 'last', 'carrier', 'receiver', 'hold', 'passes', 'charge', 'dribble',
   'passTime', 'assistFrom', 'finish', 'seq', 'baseSpeed', 'safeUntil', 'pendingGoal', 'loose', 'looseFrom', 'carryStart'];
 
@@ -179,7 +181,7 @@ export function hostApplyInput(m, slot, msg, pending) {
   if (m.wait <= 0) for (const k of OWN) if (k in msg) m.ps[slot][k] = msg[k];
   const inp = (pending[slot] ??= emptyInput());
   inp.x = msg.ix; inp.z = msg.iz;
-  for (const k of ['pass', 'kick', 'catch']) if (msg.btn?.[k]) inp[k] = true;
+  for (const k of ['pass', 'kick', 'catch', 'ability']) if (msg.btn?.[k]) inp[k] = true;
 }
 
 // Host: validate and apply a client's claimed ball contact, rewinding to when it happened.
@@ -220,6 +222,7 @@ export class ClientMirror {
     this.shot = -1;
     this.btn = {};
     this.sendTick = 0;
+    this.abilAt = -9;
   }
   receive(s) {
     this.buf.push(s);
@@ -232,7 +235,7 @@ export class ClientMirror {
     const m = this.m, s = this.latest();
     if (!s) return;
     const now = this.session.hostNow();
-    for (const k of ['pass', 'kick', 'catch']) if (inp[k]) this.btn[k] = true;
+    for (const k of ['pass', 'kick', 'catch', 'ability']) if (inp[k]) this.btn[k] = true;
     const fresh = s.shot !== this.shot;
     // Match-level state comes straight from the host.
     for (const k of ['score', 'request', 'links', 'stats', 'ctrl']) m[k] = s[k];
@@ -260,7 +263,11 @@ export class ClientMirror {
       this.shot = s.shot;
     } else {
       for (const f of GAME) me[f] = s.ps[this.slot][f];
+      // Ability: trust the host's numbers unless we just fired it locally and the host hasn't caught up.
+      if (now - this.abilAt > 0.4) for (const f of ABIL) me[f] = s.ps[this.slot][f];
+      else tickAbility(me);
       const local = { ...inp };
+      if (local.ability && useAbility(m, this.slot, local, true)) this.abilAt = now;
       if (m.carrier === this.slot) Object.assign(local, { kick: false, pass: false });
       if (m.carrier !== this.slot) {
         tryDive(m, this.slot, local);
@@ -280,7 +287,7 @@ export class ClientMirror {
         for (let i = 0; i < n; i++) looseBall(m.b);
       } else if (m.receiver < 0 && m.carrier < 0) {
         const end = m.b.team ? 20 : -20;
-        const rate = m.b.speed / Math.max(0.01, Math.abs(end - m.b.sz));
+        const rate = (m.b.speed * m.flightScale()) / Math.max(0.01, Math.abs(end - m.b.sz));
         const t = Math.min(m.wait > 0 ? 1.06 : 1.04, s.b.t + (now - s.w) * rate * (m.wait > 0 && m.goal >= 0 ? 0.55 : 1));
         m.b.t = t;
         Object.assign(m.b, m.predict(t));

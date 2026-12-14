@@ -26,6 +26,21 @@ Choose one:
 - **Juke:** dash while carrying to sidestep and beat one challenge. A juke takes longer to recharge than a normal dash. A missed slide leaves the tackler on the floor for a moment.
 - **Curve:** shots swerve: the ball starts away from the corner you aim at and bends back in. Running across the ball as you strike adds extra spin.
 
+## Athletes and abilities
+
+Every athlete has a role, a passive that is always on, and an ability on a cooldown.
+Abilities unlock 5 seconds into a match. They are switched off in training drills.
+Use the round ability button above the action buttons, press **G**, or press **Y** on a controller.
+
+| Athlete | Role | Passive | Ability |
+| --- | --- | --- | --- |
+| Kai | Carrier | **Slipstream:** carries at near full speed, holds the ball 0.8 s longer and recharges jukes twice as fast. | **Blaze Run** (15 s): 2.4 s of top speed. While carrying, tacklers bounce off and hit the floor. A shot struck during the run becomes a **Comet**: 20% faster and on fire. |
+| Zuri | Keeper | **Long Limbs:** +0.3 m reach, longer dives, and catches cool the ball by 35% instead of 20%. | **Stasis Dome** (18 s): a 5.5 m time bubble for 3.5 s. Rival shots inside it travel at 45% speed. The timing ring accounts for the slowdown. |
+| Rocco | Showman | **Showtime:** perfect hits fly 12% faster with extra swerve and take 4 s off his cooldown. | **Phantom Shot** (14 s): arms his next strike. The ball splits into three identical shots on different curves. Rivals get no timing ring until the two fakes vanish halfway. |
+| Mimi | Thief | **Pickpocket:** +0.45 m poke reach, pokes pop the ball toward her, and every steal recharges 3 s. | **Blink** (9 s): teleports up to 6.5 m along the stick. With the stick centred she blinks at the rival carrier or the loose ball. Landing next to the carrier **snatches** the ball, even when it is protected. |
+
+All ability numbers live in `src/sim/kits.js`.
+
 ## Play with friends
 
 1. One player taps **Play with Friends → Host a room** and reads out the 4-letter room code.
@@ -45,7 +60,8 @@ The host checks every kick, so scores stay in sync.
 
 | Path | Contents |
 | --- | --- |
-| `src/sim/match.js` | Deterministic 120 Hz match simulation: ball flight, bots, saves, dives, aim assist |
+| `src/sim/match.js` | Deterministic 120 Hz match simulation: ball flight, bots, saves, dives, aim assist, abilities |
+| `src/sim/kits.js` | Athlete roles, passives, abilities and their tuning numbers |
 | `src/render/` | World, athletes (skinned and outlined, with planar shadows), court, effects, post-processing |
 | `src/net/net.js` | Room codes, lobby, snapshots, client prediction, hit validation |
 | `src/main.js` | Menus, input (touch, keyboard, gamepad), HUD, game loop and game feel |

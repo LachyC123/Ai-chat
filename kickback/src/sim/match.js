@@ -1,3 +1,10 @@
+import {
+  ABILITY_START, BLAZE_TIME, BLAZE_SPEED, SLIP_CARRY_SPEED, SLIP_CARRY_BONUS, COMET_BOOST,
+  DOME_TIME, DOME_R, DOME_SLOW, LIMBS_REACH, LIMBS_DIVE, LIMBS_COOL,
+  PHANTOM_ARM, PHANTOM_REVEAL, SHOWTIME_SPEED, SHOWTIME_WHIP, SHOWTIME_REFUND,
+  BLINK_DIST, BLINK_SNATCH, SNATCH_REACH, PICK_REACH, PICK_REFUND, KITS,
+} from './kits.js';
+
 // Kickback simulation. Fixed 120 Hz step, deterministic except for bot randomness.
 // Court: x in [-11.4, 11.4], z in [-19.6, 19.6]. Goals sit on z = ±20.
 // Slots 0,1 are team 0 (defends +z, attacks -z); slots 2,3 are team 1.
@@ -55,6 +62,9 @@ export function newPlayer(i) {
     carry: false, trap: 0, throwing: 0, reach: 0, turn: 0, drive: 0, meet: 0, lean: 0,
     dive: 0, diveDir: 0, recover: 0,
     stun: 0, juke: 0, nograb: 0,
+    // Kit (athlete) and ability state: cool = cooldown left, abil = active time left,
+    // armed = Rocco's phantom primed, dome = Zuri's bubble centre.
+    kit: i, cool: ABILITY_START, abil: -9, armed: 0, domeX: 0, domeZ: 0,
   };
 }
 
@@ -136,8 +146,9 @@ export function movePlayer(n, input, human = false) {
     else if (r.slide && n.slide < -0.3) n.slide = 0.32;
     if (n.burst <= 0) {
       let top = n.slide > 0 ? 16
-        : n.carry ? (human ? HUMAN_CARRY : CARRY_TOP)
+        : n.carry ? (n.kit === 0 ? SLIP_CARRY_SPEED : human ? HUMAN_CARRY : CARRY_TOP)
           : r.sprint || walling ? (human ? HUMAN_SPRINT : 12) : human ? HUMAN_RUN : 9;
+      if (n.kit === 0 && n.abil > 0 && n.slide <= 0) top = BLAZE_SPEED; // Blaze Run
       if (n.recover > 0) top *= 0.35;
       if (n.stun > 0) top *= 0.3;
       // Humans get a snappier response curve (faster acceleration, quicker stops).
@@ -155,7 +166,7 @@ export function movePlayer(n, input, human = false) {
     n.y = n.vy = n.wall = 0;
     n.jumps = 2;
     n.refresh = true;
-    if (n.burst < (n.carry ? -1.2 : -0.22)) n.dash = 1; // a juke takes longer to recharge than a dash
+    if (n.burst < (n.carry ? (n.kit === 0 ? -0.6 : -1.2) : -0.22)) n.dash = 1; // a juke takes longer to recharge than a dash
     if (n.dive > 0.06) { n.dive = 0; n.recover = 0.18; }
   }
   if ((r.kick || r.fake) && n.cd <= 0 && n.dive <= 0) {
@@ -200,7 +211,10 @@ export class Match {
     this.assist = opts.assist || [1, 1, 1, 1];
     this.remote = opts.remote || [false, false, false, false];
     this.net = !!opts.net;
+    this.kits = opts.bodies || [0, 1, 2, 3]; // athlete (kit) per slot
+    this.abilities = opts.abilities ?? mode < 0; // abilities are a match feature
     this.ps = [0, 1, 2, 3].map(newPlayer);
+    this.ps.forEach((p, i) => (p.kit = this.kits[i]));
     this.b = { x: 0, y: 1, z: 0, tx: 0, ty: 1, sx: 0, sy: 1, sz: 0, t: 0, bend: 0, team: 1, second: false, speed: 14, vx: 0, vy: 0, vz: 0 };
     this.score = [0, 0];
     this.hits = 0;
@@ -247,7 +261,7 @@ export class Match {
   reachOf(i) {
     const p = this.ps[i];
     const base = this.isBot(i) ? BOT_REACH : HUMAN_REACH[this.assist[i] ?? 1];
-    return base + (p.dive > 0 ? DIVE_BONUS : 0);
+    return base + (p.dive > 0 ? DIVE_BONUS : 0) + (p.kit === 1 && this.abilities ? LIMBS_REACH : 0);
   }
   // Deepest player of a team: the one guarding the goal.
   keeperOf(team) {
@@ -282,7 +296,7 @@ export class Match {
     this.dribble = false;
     // Humans get a beat of breathing room after winning the ball.
     this.safeUntil = this.time + (kind === 'RECOVER!' ? 0.45 : stolen ? 1.0 : 0.23) + (this.isBot(i) ? 0 : 0.3);
-    this.hold = CARRY_TIME;
+    this.hold = CARRY_TIME + (r.kit === 0 && this.abilities ? SLIP_CARRY_BONUS : 0);
     this.carryStart = this.time;
     r.meet = 0;
     r.carry = true;
@@ -361,6 +375,7 @@ export class Match {
     for (const e of this.ps) {
       e.carry = false;
       e.trap = e.reach = e.throwing = e.drive = e.slide = e.meet = e.burst = e.lift = e.dive = e.stun = e.juke = 0;
+      e.abil = -9; e.armed = 0;
       e.vx = e.vz = 0;
     }
     this.loose = false;
@@ -380,15 +395,35 @@ export class Match {
     this.placeBall(n);
     if (this.dribble && e.catch) { this.take(n, 'CATCH!'); return; }
     if (!this.dribble) this.hold -= DT;
-    if (this.mode < 0 && this.time >= this.safeUntil) {
+    const blazing = this.abilities && r.kit === 0 && r.abil > 0;
+    if (this.mode < 0) {
       for (let i = 0; i < 4; i++) {
         const t = this.ps[i];
         if (t.team === r.team || t.stun > 0) continue;
         const d = Math.hypot(r.x - t.x, r.z - t.z);
         if (Math.abs(r.y - t.y) > 1.2) continue;
+        if (blazing) {
+          // Blaze Run: anyone who gets in the way (or tries a tackle) is flattened.
+          if (d < 1.15 || ((t.slide > 0 || t.kick > 0) && d < SLIDE_REACH + 0.3)) {
+            t.stun = 0.7; t.kick = 0; t.slide = 0;
+            t.vx = (t.x - r.x) * 9; t.vz = (t.z - r.z) * 9;
+            this.event('BOUNCED!', i, { by: n });
+          }
+          continue;
+        }
+        // Blink snatch: Mimi landing beside the carrier takes it clean.
+        if (this.abilities && t.kit === 3 && t.abil > 0 && d < SNATCH_REACH) {
+          r.stun = 0.35;
+          t.abil = 0;
+          t.cool = Math.max(0, t.cool - PICK_REFUND);
+          this.stats[i].tackles++;
+          this.take(i, 'SNATCH!');
+          return;
+        }
+        if (this.time < this.safeUntil) continue;
         const human = !this.isBot(i);
         const slide = t.slide > 0 && d < SLIDE_REACH + (human ? 0.3 : 0);
-        const poke = t.kick > 0 && !t.feint && d < POKE_REACH + (human ? 0.25 : 0);
+        const poke = t.kick > 0 && !t.feint && d < POKE_REACH + (human ? 0.25 : 0) + (t.kit === 3 && this.abilities ? PICK_REACH : 0);
         if (!slide && !poke) continue;
         if (r.juke > 0) {
           // Beaten by the juke: the defender is left on the floor.
@@ -403,7 +438,7 @@ export class Match {
     }
     if (-r.z * r.side >= 19.38 && Math.abs(r.x) < 5.45 && b.y < 5.5) { this.goalFor(r.team, 'RUN-IN'); return; }
     const bot = this.isBot(n);
-    const held = CARRY_TIME - this.hold; // seconds since the catch
+    const held = this.time - this.carryStart; // seconds since the catch
     const mateCalled = bot && this.partnerHuman(n) && this.request[r.team] > 0 && held > 0.26;
     const drillReturn = this.mode === 0 && n === 1 && held > 0.7;
     const firstPass = bot && this.passes === 0 && held > 0.62 &&
@@ -441,6 +476,7 @@ export class Match {
     this.launch(r.team, tx, bot ? 2.45 : f > 0.3 ? 4 : 1.6, charged, b.speed,
       this.curveFor(n, tx, bot ? 0.35 + 0.15 * this.level : 1));
     this.event(this.firstTime ? 'FIRST TIME!' : charged ? 'COMBO!' : 'SHOT!', n);
+    this.afterStrike(n);
   }
 
   // Where a human's strike goes. A deliberate sideways stick picks the side; a centred stick
@@ -468,7 +504,14 @@ export class Match {
     const n = this.carrier, r = this.ps[n], b = this.b;
     const t = by >= 0 ? this.ps[by] : null;
     let dx, dz, speed, up;
-    if (t) {
+    const pick = t && t.kit === 3 && this.abilities;
+    if (pick) {
+      // Pickpocket: the ball pops softly back toward Mimi.
+      const ox = t.x - b.x, oz = t.z - b.z;
+      dx = ox; dz = oz;
+      speed = 3 + Math.random();
+      up = 2.4;
+    } else if (t) {
       const ox = b.x - t.x, oz = b.z - t.z, ol = Math.hypot(ox, oz) || 1;
       const vl = Math.hypot(t.vx, t.vz) || 1;
       const w = kind === 'TACKLE!' ? 0.6 : 0.25;
@@ -481,7 +524,7 @@ export class Match {
       speed = 5 + Math.random() * 1.5;
       up = 2.6;
     }
-    const spread = (Math.random() - 0.5) * (kind === 'POKE!' ? 1.3 : 0.8);
+    const spread = (Math.random() - 0.5) * (pick ? 0.3 : kind === 'POKE!' ? 1.3 : 0.8);
     const c = Math.cos(spread), s = Math.sin(spread), l = Math.hypot(dx, dz) || 1;
     const ux = (dx * c - dz * s) / l, uz = (dx * s + dz * c) / l;
     this.carrier = -1;
@@ -501,7 +544,9 @@ export class Match {
       t.kick = 0;
       t.strike = 0.24;
       t.pose = 0.22;
-      t.nograb = kind === 'TACKLE!' ? 0.45 : 0.32; // the ball must really run loose before the tackler can claim it
+      t.nograb = pick ? 0.1 : kind === 'TACKLE!' ? 0.45 : 0.32; // the ball must really run loose before the tackler can claim it
+      if (pick) t.cool = Math.max(0, t.cool - PICK_REFUND);
+      t.cool = Math.max(0, t.cool - 2); // momentum: winning the ball charges your ability
       this.stats[by].tackles++;
       this.last = by;
     }
@@ -540,6 +585,7 @@ export class Match {
         this.stats[i].recoveries++;
         this.launch(p.team, tx, human ? (f > 0.3 ? 4 : 1.6) : 2, false, b.speed, this.curveFor(i, tx, human ? 1 : 0.7));
         this.event('SCRAMBLE!', i);
+        this.afterStrike(i);
         return;
       }
       if (d < GRAB_REACH + (human ? 0.25 : 0) && h < 1.9) {
@@ -557,7 +603,9 @@ export class Match {
     this.fakeTouch = false;
     this.pendingGoal = 0;
     const prev = this.ps[0];
+    const cool = this.ps.map((p) => p.cool);
     this.ps = [0, 1, 2, 3].map(newPlayer);
+    this.ps.forEach((p, i) => { p.kit = this.kits[i]; p.cool = Math.max(0, (cool[i] ?? ABILITY_START) - 1); });
     this.goal = -1;
     this.last = 1;
     this.carrier = this.receiver = this.assistFrom = -1;
@@ -596,6 +644,7 @@ export class Match {
       bend: bend ?? (second ? -tx * 0.32 : tx * 0.22),
       speed: Math.min(MAX_SPEED, speed),
       vx: 0, vy: 0, vz: 0,
+      comet: 0, ph: 0, pax: 0, pab: 0, pbx: 0, pbb: 0,
     });
     this.seq++;
     for (const e of this.ps) {
@@ -607,6 +656,45 @@ export class Match {
   predict(t) {
     const b = this.b, s = Math.sin(Math.PI * t);
     return { x: b.sx + (b.tx - b.sx) * t + b.bend * s, y: b.sy + (b.ty - b.sy) * t + s * (b.ty > 3 ? 1.6 : 0.52) };
+  }
+
+  // The same flight shape with a different target/bend (used for Phantom Shot decoys).
+  predictWith(t, tx, bend) {
+    const b = this.b, s = Math.sin(Math.PI * t);
+    return { x: b.sx + (tx - b.sx) * t + bend * s, y: b.sy + (b.ty - b.sy) * t + s * (b.ty > 3 ? 1.6 : 0.52) };
+  }
+
+  // Time scale for the ball in flight: rival Stasis Domes slow it down.
+  flightScale() {
+    if (!this.abilities) return 1;
+    const b = this.b;
+    for (const p of this.ps) {
+      if (p.kit !== 1 || p.abil <= 0 || p.team === b.team) continue;
+      if (Math.hypot(b.x - p.domeX, b.z - p.domeZ) < DOME_R) return DOME_SLOW;
+    }
+    return 1;
+  }
+
+  // Comet and Phantom Shot, applied right after `slot` strikes the ball.
+  afterStrike(slot) {
+    if (!this.abilities) return;
+    const p = this.ps[slot], b = this.b;
+    if (p.kit === 0 && p.abil > -0.6) { // during Blaze Run or just after it
+      b.speed = Math.min(MAX_SPEED * 1.1, b.speed * COMET_BOOST);
+      b.comet = 1;
+      this.event('COMET!', slot);
+    }
+    if (p.kit === 2 && p.armed > 0) {
+      p.armed = 0;
+      // Two decoys on clearly different lines, each with its own swerve.
+      const a = b.tx > 0 ? -1 : 1;
+      b.ph = 1;
+      b.pax = clamp(b.tx + a * (4 + Math.random() * 2), -5, 5);
+      b.pab = -b.pax * 0.55 + (Math.random() - 0.5) * 1.5;
+      b.pbx = clamp((b.tx + b.pax) / 2 + (Math.random() - 0.5) * 2, -5, 5);
+      b.pbb = (b.bend > 0 ? -1 : 1) * (1.5 + Math.random() * 1.5);
+      this.event('PHANTOM!', slot);
+    }
   }
 
   eligible(p) {
@@ -675,7 +763,9 @@ export class Match {
       }
     } else if (r.lag < 0 && this.eligible(r) && (!own || fwd)) {
       const t = clamp((r.side * depth - a.sz) / ((a.team ? 20 : -20) - a.sz || 1), a.t, 1);
-      const p = this.predict(t);
+      // Before a Phantom Shot reveals, a rival bot commits to one of the three balls.
+      const guess = !own && a.ph && a.t < PHANTOM_REVEAL ? (r.miss < 0.34 ? 0 : r.miss < 0.67 ? 1 : 2) : 0;
+      const p = guess === 1 ? this.predictWith(t, a.pax, a.pab) : guess === 2 ? this.predictWith(t, a.pbx, a.pbb) : this.predict(t);
       const giveWay = fwd && this.partnerHuman(n) && !own && this.hits === 0 && this.request[r.team] <= 0;
       tx = p.x + (giveWay ? 5 : 0);
       const dz = Math.abs(a.z - r.z);
@@ -689,12 +779,35 @@ export class Match {
     o.x = clamp(tx - r.x, -1, 1);
     o.z = clamp(depth * r.side - r.z, -1, 1);
     o.sprint = true;
+    if (this.abilities && r.cool <= 0 && r.stun <= 0 && this.level > 0 && Math.random() < 0.02 * this.level) o.ability = this.botWantsAbility(n);
     return o;
+  }
+
+  // When a bot fires its ability. Deliberately simple, readable triggers.
+  botWantsAbility(n) {
+    const r = this.ps[n], a = this.b;
+    const near = (team, d) => this.ps.some((q) => q.team === team && q.stun <= 0 && Math.hypot(q.x - r.x, q.z - r.z) < d);
+    const incoming = this.carrier < 0 && this.receiver < 0 && !this.loose && a.team !== r.team;
+    if (r.kit === 0) return (this.carrier === n && near(r.team ^ 1, 4)) || (this.loose && Math.hypot(a.x - r.x, a.z - r.z) > 6);
+    if (r.kit === 1) {
+      const hit = incoming && intercept(this, n);
+      return !!hit && a.speed > 20 && Math.abs(hit.x - r.x) > 1.4 && hit.seconds < 0.9;
+    }
+    if (r.kit === 2) return incoming && !!intercept(this, n) && r.armed <= 0;
+    if (r.kit === 3) {
+      if (this.carrier >= 0 && this.ps[this.carrier].team !== r.team) {
+        const c = this.ps[this.carrier], d = Math.hypot(c.x - r.x, c.z - r.z);
+        return d > 2.5 && d < BLINK_DIST + 1 && this.time > this.safeUntil;
+      }
+      return this.loose && Math.hypot(a.x - r.x, a.z - r.z) > 4;
+    }
+    return false;
   }
 
   advanceFlight(limit = 1) {
     const b = this.b, end = b.team ? 20 : -20;
-    b.t = Math.min(limit, b.t + (DT * b.speed) / Math.max(0.01, Math.abs(end - b.sz)));
+    b.t = Math.min(limit, b.t + (DT * b.speed * this.flightScale()) / Math.max(0.01, Math.abs(end - b.sz)));
+    if (b.ph && b.t >= PHANTOM_REVEAL) { b.ph = 0; this.event('REVEAL', -1); }
     Object.assign(b, this.predict(b.t));
     b.z = b.sz + (end - b.sz) * b.t;
   }
@@ -716,7 +829,10 @@ export class Match {
     const isCatch = !drill && !same && a.reach > 0 && a.kick <= 0;
     const diving = a.dive > 0 && !isCatch && !same;
     const diveSave = diving && dist > this.reachOf(t) - DIVE_BONUS;
-    r.speed = clamp(r.speed * (isCatch ? 0.8 : diveSave ? 0.94 : 1.07), 14, MAX_SPEED);
+    const showtime = perfect && a.kit === 2 && this.abilities && !isCatch;
+    r.speed = clamp(r.speed * (isCatch ? (a.kit === 1 && this.abilities ? LIMBS_COOL : 0.8) : diveSave ? 0.94 : showtime ? 1.07 * SHOWTIME_SPEED : 1.07), 14, MAX_SPEED);
+    if (showtime) a.cool = Math.max(0, a.cool - SHOWTIME_REFUND);
+    if (perfect || diveSave) a.cool = Math.max(0, a.cool - 1.5); // momentum: great plays charge your ability
     this.hits++;
     if (!same) { this.baseSpeed = r.speed; this.charge = this.passes = 0; this.assistFrom = -1; }
     this.best = Math.max(this.best, this.hits);
@@ -731,7 +847,7 @@ export class Match {
     const f = human ? this.fwd(inp, a) : 0;
     const tx = human ? this.aimFor(t, inp, diveSave ? 3.4 : 4.9) : (Math.random() - 0.5) * 9.8 * spread;
     // Perfect contact puts the most whip on it; dive saves are mostly blocks. Bot curve scales with level.
-    const whip = human ? (diveSave ? 0.35 : perfect ? 1.2 : 0.95) : (0.25 + 0.15 * this.level) + 0.3 * spread * Math.random();
+    const whip = human ? (diveSave ? 0.35 : showtime ? SHOWTIME_WHIP : perfect ? 1.2 : 0.95) : (0.25 + 0.15 * this.level) + 0.3 * spread * Math.random();
     this.launch(
       a.team,
       tx,
@@ -743,6 +859,7 @@ export class Match {
     if (diveSave) this.stats[t].dives++;
     if (!same && perfect && !diveSave) this.stats[t].perfects++;
     this.event(same ? 'SWITCH!' : diveSave ? 'DIVE SAVE!' : perfect ? 'PERFECT!' : 'RETURN!', t, { ms, perfect });
+    this.afterStrike(t);
     if (drill) {
       const txt = Math.abs(ms) < 15 ? 'ON BEAT' : Math.abs(ms) + ' MS ' + (ms > 0 ? 'EARLY' : 'LATE');
       this.drillResult(this.mode !== 6, this.mode === 6 ? 'USE FAKE' : diveSave ? 'DIVE SAVE' : txt);
@@ -804,10 +921,18 @@ export class Match {
         this.event('CALL!', h);
       }
     }
+    if (this.abilities) for (let e = 0; e < count; e++) {
+      tickAbility(this.ps[e]);
+      // Remote players' abilities arrive as inputs too; their own device already did the movement part.
+      if (!this.isBot(e) && inputs[e]?.ability) useAbility(this, e, inputs[e], !this.remote[e]);
+    }
     for (let e = 0; e < count; e++) {
       if (this.remote[e]) continue;
-      if (this.isBot(e)) movePlayer(this.ps[e], this.bot(e));
-      else {
+      if (this.isBot(e)) {
+        const o = this.bot(e);
+        if (o.ability) useAbility(this, e, o, true);
+        movePlayer(this.ps[e], o);
+      } else {
         const inp = { ...emptyInput(), ...(inputs[e] || {}) };
         tryDive(this, e, inp);
         kickBuffer(this, e, inp);
@@ -866,8 +991,15 @@ export class Match {
 export function intercept(m, slot) {
   const n = m.ps[slot], r = m.b;
   if (m.loose || m.wait > 0 || m.goal >= 0 || m.mode === 0 || m.mode === 1 || m.receiver >= 0 || m.carrier >= 0 || !m.eligible(n)) return;
+  if (r.ph && r.t < PHANTOM_REVEAL && r.team !== n.team) return; // which ball is real? read it yourself
   const dir = r.team ? 1 : -1;
-  const seconds = ((n.z - r.z) * dir) / r.speed;
+  let seconds = ((n.z - r.z) * dir) / r.speed;
+  if (m.abilities) for (const q of m.ps) {
+    // Account for the part of the path that runs through a rival Stasis Dome.
+    if (q.kit !== 1 || q.abil <= 0 || q.team === r.team || Math.abs(r.x - q.domeX) > DOME_R + 3) continue;
+    const lo = Math.max(Math.min(r.z, n.z), q.domeZ - DOME_R), hi = Math.min(Math.max(r.z, n.z), q.domeZ + DOME_R);
+    if (hi > lo) seconds += ((hi - lo) / r.speed) * (1 / DOME_SLOW - 1);
+  }
   if (seconds < 0 || seconds > 1.25) return;
   const t = clamp((n.z - r.sz) / (dir * 20 - r.sz || 0.001), r.t, 1);
   const { x, y } = m.predict(t);
@@ -909,8 +1041,9 @@ export function diveCue(m, slot) {
   const dx = hit.x - p.x;
   const height = hit.y - (p.y + 1.1);
   const need = Math.hypot(dx, Math.max(0, height - 0.6));
-  if (need < reach * 0.6 || need > reach + 3.4) return null;
-  return { hit, dx, height };
+  const limbs = p.kit === 1 && m.abilities ? LIMBS_DIVE : 1;
+  if (need < reach * 0.6 || need > reach + 3.4 * limbs) return null;
+  return { hit, dx, height, limbs };
 }
 
 // Pressing Dive (the slide button) as a shot comes in launches a full-stretch dive toward it.
@@ -918,10 +1051,10 @@ export function tryDive(m, slot, inp) {
   if (!inp.slide) return false;
   const cue = diveCue(m, slot);
   if (!cue) return false;
-  const p = m.ps[slot], { hit, dx, height } = cue;
+  const p = m.ps[slot], { hit, dx, height, limbs } = cue;
   const time = Math.max(hit.seconds, 0.14);
   const travel = dx - Math.sign(dx) * 0.55;
-  p.vx = clamp(travel / time, -18, 18);
+  p.vx = clamp(travel / time, -18 * limbs, 18 * limbs);
   p.vy = clamp((height > 0.8 ? height / time + 14 * time : 3.2), 3, 11);
   p.vz *= 0.3;
   p.dive = Math.min(0.55, hit.seconds + 0.16);
@@ -966,4 +1099,60 @@ export function looseDist(m, slot) {
   if (!m.loose) return Infinity;
   const p = m.ps[slot];
   return Math.hypot(m.b.x - p.x, m.b.z - p.z);
+}
+
+// ---------------------------------------------------------------- Abilities
+export function tickAbility(p) {
+  if (p.cool > 0) p.cool = Math.max(0, p.cool - DT);
+  if (p.abil > -5) p.abil -= DT;
+  if (p.armed > 0) p.armed = Math.max(0, p.armed - DT);
+}
+
+export function abilityReady(m, slot) {
+  const p = m.ps[slot];
+  return m.abilities && p.cool <= 0 && p.stun <= 0 && m.wait <= 0 && m.goal < 0 && !(p.kit === 2 && p.armed > 0);
+}
+
+// Fire slot's ability. `move` applies the movement part (Blink) to the athlete: the device that
+// simulates the athlete does it, so a host skips it for remote players.
+export function useAbility(m, slot, inp = emptyInput(), move = true) {
+  if (!abilityReady(m, slot)) return false;
+  const p = m.ps[slot], kit = KITS[p.kit];
+  p.cool = kit.ability.cooldown;
+  if (p.kit === 0) {
+    p.abil = BLAZE_TIME;
+    p.dash = 1; // a fresh juke to go with it
+    m.event('BLAZE', slot);
+  } else if (p.kit === 1) {
+    p.abil = DOME_TIME;
+    p.domeX = p.x;
+    p.domeZ = p.z;
+    m.event('DOME', slot);
+  } else if (p.kit === 2) {
+    p.armed = PHANTOM_ARM;
+    m.event('ARMED', slot);
+  } else {
+    const fromX = p.x, fromZ = p.z;
+    let dx = inp.x || 0, dz = inp.z || 0, dist = BLINK_DIST;
+    if (Math.hypot(dx, dz) < 0.3) {
+      // Stick centred: blink at whatever matters most right now.
+      const c = m.carrier >= 0 && m.ps[m.carrier].team !== p.team ? m.ps[m.carrier] : null;
+      const hit = intercept(m, slot);
+      if (c) { dx = c.x - p.x; dz = c.z - p.z; dist = Math.min(dist, Math.hypot(dx, dz) - 0.9); }
+      else if (m.loose) { dx = m.b.x - p.x; dz = m.b.z - p.z; dist = Math.min(dist, Math.hypot(dx, dz) - 0.4); }
+      else if (hit) { dx = hit.x - p.x; dz = 0; dist = Math.min(dist, Math.abs(dx)); }
+      else { dx = 0; dz = -p.side; }
+    }
+    const l = Math.hypot(dx, dz) || 1;
+    dist = Math.max(0, dist);
+    if (move) {
+      p.x = clamp(p.x + (dx / l) * dist, -11.4, 11.4);
+      p.z = clamp(p.z + (dz / l) * dist, -19.6, 19.6);
+      p.vx = (dx / l) * 6;
+      p.vz = (dz / l) * 6;
+    }
+    p.abil = BLINK_SNATCH;
+    m.event('BLINK', slot, { x: fromX, z: fromZ });
+  }
+  return true;
 }

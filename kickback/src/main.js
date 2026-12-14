@@ -1,5 +1,6 @@
 import './style.css';
-import { Match, DT, DRILLS, emptyInput, intercept, clamp, CATCH_LIMIT, CARRY_TIME, tackleCue, looseDist, diveCue } from './sim/match.js';
+import { Match, DT, DRILLS, emptyInput, intercept, clamp, CATCH_LIMIT, CARRY_TIME, tackleCue, looseDist, diveCue, abilityReady } from './sim/match.js';
+import { KITS } from './sim/kits.js';
 import { createAudio } from './audio.js';
 let NET = null; // networking is loaded on demand
 const loadNet = async () => (NET ??= await import('./net/net.js'));
@@ -8,7 +9,27 @@ import { asset } from './render/assets.js';
 const $ = (s) => document.querySelector(s);
 const main = $('main'), hud = $('#hud'), nav = $('nav');
 const NAMES = ['Kai', 'Zuri', 'Rocco', 'Mimi'];
-const STYLES = ['Freestyle', 'Acrobat', 'Showman', 'Trickster'];
+// Ability and passive art: single evenodd paths on a 24-unit grid.
+const KIT_ICONS = {
+  blaze: 'M12 1Q14 6 18 9Q21 12 20 16A8 8 0 0 1 4 16Q3 12 7 8Q7 12 9.5 13Q8 6 12 1ZM12 12Q15 15 15 18A3 3 0 0 1 9 18Q9 15 12 12Z',
+  dome: 'M1 21A11 11 0 0 1 23 21ZM4.5 21A7.5 7.5 0 0 1 19.5 21ZM9 11H15L12 15ZM9 20H15L12 16Z',
+  phantom: 'M14 3a5 5 0 1 0 .01 0M14 5a3 3 0 1 0 .01 0M5 12a3 3 0 1 0 .01 0M5 13.6a1.4 1.4 0 1 0 .01 0M8 17a3 3 0 1 0 .01 0M8 18.6a1.4 1.4 0 1 0 .01 0M1 7H7V9H1Z',
+  blink: 'M14 1L4 14H11L9 23 20 9H13ZM1 4H5V6H1ZM0 9H3V11H0ZM19 17H23V19H19Z',
+  carrier: 'M12 2a3 3 0 1 0 .01 0M6 9H17L20 14 17 15 15 12 14 17 17 23H14L11 18 8 23H5L9 16V12L7 15 4 14Z',
+  keeper: 'M3 5a2 2 0 1 0 .01 0M21 5a2 2 0 1 0 .01 0M12 6a3 3 0 1 0 .01 0M3 9L9 12H15L21 9 22 11 16 15V23H13V18H11V23H8V15L2 11Z',
+  showman: 'M12 1L15 8H23L17 13 19 21 12 16 5 21 7 13 1 8H9Z',
+  thief: 'M2 9Q12 2 22 9L21 13Q12 9 3 13ZM6 11a3 3 0 1 0 .01 0M18 11a3 3 0 1 0 .01 0M6 18H18V20H6Z',
+};
+const kitIcon = (k) => '<svg viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="' + KIT_ICONS[k] + '"/></svg>';
+const ROLE_ICON = ['carrier', 'keeper', 'showman', 'thief'];
+// Ability callouts: [for you, for an ally, for a rival]
+const ABILITY_CALL = {
+  BLAZE: ['BLAZE RUN!', 'BLAZE RUN!', 'BLAZE RUN — WATCH OUT'],
+  DOME: ['STASIS DOME!', 'STASIS DOME!', 'STASIS DOME'],
+  ARMED: ['PHANTOM ARMED', 'PHANTOM ARMED', 'PHANTOM ARMED'],
+  BLINK: ['BLINK!', 'BLINK!', 'BLINK!'],
+};
+const SELF_ABILITY = Object.keys(ABILITY_CALL);
 const LEVELS = ['Rookie', 'Amateur', 'Professional', 'Elite'];
 const ASSISTS = ['Off', 'Standard', 'Max'];
 const QUALITY = ['Auto', 'Low', 'Medium', 'High'];
@@ -33,10 +54,11 @@ const icon = (k) => '<svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="' + I
 const T = {
   dusk: true, rumble: true, id: 0, alt: false, level: 1, sound: true, music: true,
   reduce: matchMedia('(prefers-reduced-motion:reduce)').matches, replay: true,
-  keys: ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'Space', 'ShiftLeft', 'ControlLeft', 'KeyE', 'KeyQ', 'KeyF', 'KeyR'],
+  keys: ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'Space', 'ShiftLeft', 'ControlLeft', 'KeyE', 'KeyQ', 'KeyF', 'KeyR', 'KeyG'],
   sense: 1, zone: 0.15, assist: 1, quality: 0, clutch: true, name: '',
   ...JSON.parse(localStorage.kickback || '{}'),
 };
+if (T.keys.length < 12) T.keys = [...T.keys, 'KeyG']; // saves from before abilities
 const save = () => (localStorage.kickback = JSON.stringify(T));
 const btn = (act, html, cls = '') => '<button data-act="' + act + '" class="' + cls + '">' + html + '</button>';
 
@@ -160,9 +182,13 @@ function show(name) {
       '</div></section>';
   }
   if (name === 'athlete') {
+    const k = KITS[T.id];
     main.innerHTML = '<section class="roster"><h2>Select athlete</h2><div>' +
-      NAMES.map((n, i) => btn('a' + i, '<img src="' + asset(n.toLowerCase() + '-card.webp') + '"><strong>' + n + '</strong><small>0' + (i + 1) + '　/　' + STYLES[i] + '</small>', T.id === i ? 'selected' : '')).join('') +
-      '</div><aside>' + back + btn('inspect', '3D View') + btn('alt', 'Kit • ' + (T.alt ? 'Lagoon' : 'Tangerine')) + btn('play', 'Quick match »', 'selected') + '</aside></section>';
+      NAMES.map((n, i) => btn('a' + i, '<img src="' + asset(n.toLowerCase() + '-card.webp') + '"><strong>' + n + '</strong><small style="--kc:' + KITS[i].color + '">' + kitIcon(ROLE_ICON[i]) + KITS[i].role.toUpperCase() + '</small>', T.id === i ? 'selected' : '')).join('') +
+      '</div><article class="kit" style="--kc:' + k.color + '">' +
+      '<div><i>' + kitIcon(ROLE_ICON[T.id]) + '</i><small>PASSIVE　•　ALWAYS ON</small><b>' + k.passive.name + '</b><p>' + k.passive.text + '</p></div>' +
+      '<div class="active"><i>' + kitIcon(k.ability.key) + '</i><small>ABILITY　•　' + k.ability.cooldown + 's COOLDOWN</small><b>' + k.ability.name + '</b><p>' + k.ability.text + '</p></div>' +
+      '</article><aside>' + back + btn('inspect', '3D View') + btn('alt', 'Kit • ' + (T.alt ? 'Lagoon' : 'Tangerine')) + btn('play', 'Quick match »', 'selected') + '</aside></section>';
   }
   if (name === 'settings') {
     panel('Settings',
@@ -175,8 +201,8 @@ function show(name) {
   if (name === 'keys') {
     panel('Controls',
       '<p><b>Saving:</b> watch the gold ring close in on the ball — kick as it locks on. Kick a touch early and it still lands — it holds until the ball arrives. When a shot is out of reach, the Slide button becomes <b>Dive</b>. A centred stick aims for the open side of the goal; push left or right to pick a corner. Save assist helps you stop on the ball’s line while you steer — it never moves you by itself.</p>' +
-      '<p>Tap or click to volley. C catches below 26 m/s and cools the ball by 20%. V passes or calls for a pass. Tap Kick in the final moments of a pass to shoot first time. A cyan ring signals a high ball. Carry for three seconds or run across the goal line. Each volley adds 7% speed; two passes add +16% then +24%. Drag to look around. Right click to fake. Controller: A jump, B dash, X slide, RT volley, LT fake, RB sprint, LB catch, D-pad up pass, Y ball cam. Select a key to change it.</p>' +
-      ['Forward', 'Back', 'Left', 'Right', 'Jump', 'Dash', 'Slide', 'Sprint', 'Tracking', 'Volley', 'Feint'].map((k, i) => btn('k' + i, k + '　' + T.keys[i])).join('') +
+      '<p>Tap or click to volley. C catches below 26 m/s and cools the ball by 20%. V passes or calls for a pass. Tap Kick in the final moments of a pass to shoot first time. A cyan ring signals a high ball. Carry for three seconds or run across the goal line. Each volley adds 7% speed; two passes add +16% then +24%. Drag to look around. Right click to fake. Controller: A jump, B dash, X slide, RT volley, LT fake, RB sprint, LB catch, D-pad up pass, Y ability, View ball cam.</p><p><b>Abilities:</b> every athlete has a passive that is always on and an ability on a cooldown — G, or the round button above the action buttons. Abilities unlock 5 seconds into a match and are switched off in training. Select a key to change it.</p>' +
+      ['Forward', 'Back', 'Left', 'Right', 'Jump', 'Dash', 'Slide', 'Sprint', 'Tracking', 'Volley', 'Feint', 'Ability'].map((k, i) => btn('k' + i, k + '　' + T.keys[i])).join('') +
       btn('settings', 'Back'));
   }
   if (name === 'pause') {
@@ -221,7 +247,7 @@ function renderLobby(players = session?.lastPlayers || []) {
     for (let i = 0; i < 2; i++) {
       const p = ps[i];
       h += p
-        ? '<div class="slot' + (p.id === myId ? ' me' : '') + '"><img src="' + asset(NAMES[p.body].toLowerCase() + '-card.webp') + '"><b>' + escapeHtml(p.name) + '</b><small>' + (p.host ? 'HOST' : NAMES[p.body]) + '</small></div>'
+        ? '<div class="slot' + (p.id === myId ? ' me' : '') + '"><img src="' + asset(NAMES[p.body].toLowerCase() + '-card.webp') + '"><b>' + escapeHtml(p.name) + '</b><small>' + (p.host ? 'HOST　•　' : '') + '<span style="color:' + KITS[p.body].color + '">' + KITS[p.body].role.toUpperCase() + '</span></small></div>'
         : '<div class="slot bot"><i>BOT</i><small>' + LEVELS[T.level] + '</small></div>';
     }
     return '<div class="team t' + team + '"><h3>' + (team ? 'Lagoon' : 'Tangerine') + '</h3>' + h + '</div>';
@@ -229,7 +255,7 @@ function renderLobby(players = session?.lastPlayers || []) {
   main.innerHTML = '<section class="lobby"><header><small>ROOM CODE</small><div class="roomcode">' + (session?.code || '····') + '</div>' +
     '<p>' + (role === 'host' ? 'Friends tap <b>Play with Friends → Join</b> and enter this code.' : 'Waiting for the host to start…') + '</p></header>' +
     '<div class="teams">' + col(0) + '<em>VS</em>' + col(1) + '</div>' +
-    '<div class="picks">' + NAMES.map((n, i) => btn('pick' + i, '<img src="' + asset(n.toLowerCase() + '-card.webp') + '">', (players.find((p) => p.id === myId)?.body ?? T.id) === i ? 'selected' : '')).join('') + '</div>' +
+    '<div class="picks">' + NAMES.map((n, i) => btn('pick' + i, '<img src="' + asset(n.toLowerCase() + '-card.webp') + '"><span style="color:' + KITS[i].color + '">' + kitIcon(KITS[i].ability.key) + '</span>', (players.find((p) => p.id === myId)?.body ?? T.id) === i ? 'selected' : '')).join('') + '</div>' +
     '<aside>' + btn('switchTeam', 'Switch team') + (role === 'host' ? btn('level', 'Bots • ' + LEVELS[T.level]) + btn('netStart', 'Start match »', 'selected') : '') + btn('leave', 'Leave') + '</aside></section>';
 }
 
@@ -261,7 +287,7 @@ async function startMatch(mode, opts = {}) {
   const bodies = net ? net.bodies : [0, 1, 2, 3].map((i) => (T.id + i) % 4);
   const kits = net ? [true, true, false, false] : [0, 1, 2, 3].map((i) => (i < 2) !== T.alt);
   roster = bodies.map((b, i) => ({ body: b, name: net?.names?.[i] || NAMES[b], human: net ? net.ctrl[i] === 'human' : i === 0 }));
-  const cards = [0, 1, 2, 3].map((i) => '<div class="introPlayer t' + (i >> 1) + '"><img src="' + asset(NAMES[bodies[i]].toLowerCase() + '-card.webp') + '"><b>' + escapeHtml(roster[i].name) + '</b></div>');
+  const cards = [0, 1, 2, 3].map((i) => '<div class="introPlayer t' + (i >> 1) + '"><img src="' + asset(NAMES[bodies[i]].toLowerCase() + '-card.webp') + '"><b>' + escapeHtml(roster[i].name) + '</b><span style="--kc:' + KITS[bodies[i]].color + '">' + KITS[bodies[i]].role + '</span></div>');
   main.innerHTML = '<section class="intro"><strong>SKYLINE FESTIVAL</strong><h2>Solara Heights</h2><article>' +
     (mode < 0 ? cards.slice(0, 2).join('') + '<em>VS</em>' + cards.slice(2).join('') : cards[0]) +
     '</article><small>' + (mode < 0 ? (net ? 'FRIENDS MATCH　 /　 FIRST TO 7' : 'DOUBLES　 /　 FIRST TO 7') : mode === -2 ? 'ATHLETE STUDIO' : DRILLS[mode].toUpperCase()) +
@@ -291,14 +317,14 @@ async function startMatch(mode, opts = {}) {
   const assist = [0, 1, 2, 3].map(() => T.assist);
   if (net) {
     role = net.role;
-    N = new Match(mode, net.level, { ctrl: net.ctrl, assist: net.assist || assist, remote: net.ctrl.map((c, i) => c === 'human' && (role === 'client' || i !== ME)), net: true });
+    N = new Match(mode, net.level, { ctrl: net.ctrl, assist: net.assist || assist, remote: net.ctrl.map((c, i) => c === 'human' && (role === 'client' || i !== ME)), net: true, bodies });
     if (role === 'client') {
       N.remote = [true, true, true, true];
       mirror = new NET.ClientMirror(N, ME, session);
     }
   } else {
     role = 'solo';
-    N = new Match(mode, T.level, { assist });
+    N = new Match(mode, T.level, { assist, bodies });
   }
   replay = [];
   replayAt = 0;
@@ -377,6 +403,7 @@ function onEvent(kind, who = -1, extra = {}) {
     return;
   }
   if (kind === 'RESET') return;
+  if (onAbility(kind, who, extra, mine, ally, snd)) return;
   const goal = kind === 'GOAL!';
   const solo = role === 'solo';
   fx.emit(goal ? 'goal' : 'impact', b.x, b.y, b.z, goal ? 2.2 : mine ? (kind === 'FIRST TIME!' ? 0.75 : 1.05) : 0.54);
@@ -416,6 +443,78 @@ function onEvent(kind, who = -1, extra = {}) {
   say(kind, kind === 'PERFECT!' || kind === 'DIVE SAVE!' ? 0.6 : 0.4);
   audio?.tone(goal ? 392 : 170 + N.hits * 22, 0.3, 0.15);
   if (goal) [494, 587, 784].forEach((f, i) => setTimeout(() => audio?.tone(f, 0.45, 0.09), 100 + i * 100));
+}
+
+// Ability moments. Returns true when the event was an ability event.
+function onAbility(kind, who, extra, mine, ally, snd) {
+  const fx = world.fx, b = N.b, p = who >= 0 ? N.ps[who] : null, kit = p ? KITS[p.kit] : null;
+  if (ABILITY_CALL[kind]) {
+    const c = ABILITY_CALL[kind][mine ? 0 : ally ? 1 : 2];
+    if (kind === 'BLAZE') {
+      fx.emit('flame', p.x, p.y + 1, p.z, 1.6, kit.color);
+      snd('breakaway', mine ? 0.5 : 0.3, 1.1);
+      audio?.sweep(120, 620, 0.35, mine ? 0.3 : 0.15);
+    } else if (kind === 'DOME') {
+      fx.emit('sparkle', p.x, 1.5, p.z, 2.2, kit.color);
+      audio?.sweep(900, 140, 0.6, mine ? 0.3 : 0.18);
+      snd('overdrive', mine ? 0.4 : 0.25, 0.7);
+    } else if (kind === 'ARMED') {
+      fx.emit('sparkle', p.x, p.y + 1.4, p.z, 1, kit.color);
+      if (mine || ally) audio?.tone(990, 0.2, 0.08);
+      if (!mine && !ally) return true; // a rival arming is a secret worth keeping — the swirl around them is the tell
+    } else if (kind === 'BLINK') {
+      fx.emit('sparkle', extra.x ?? p.x, 1.2, extra.z ?? p.z, 1.3, kit.color);
+      fx.emit('sparkle', p.x, p.y + 1.2, p.z, 1.5, kit.color);
+      audio?.sweep(1600, 300, 0.16, mine ? 0.3 : 0.16);
+      snd('rush', mine ? 0.5 : 0.3, 1.6);
+    }
+    if (mine) { rumble(kind === 'BLINK' ? 22 : 30); hype = Math.max(hype, 0.55); }
+    say((mine ? '' : (slotName(who).toUpperCase() + '　')) + c, 0.6);
+    return true;
+  }
+  if (kind === 'PHANTOM!') {
+    fx.emit('sparkle', b.x, b.y, b.z, 1.8, kit.color);
+    snd('cannon', mine ? 0.6 : 0.4, 1.15);
+    audio?.sweep(400, 1800, 0.25, 0.18);
+    if (mine) rumble(30);
+    say(mine ? 'PHANTOM SHOT!' : ally ? 'PHANTOM SHOT!' : 'WHICH ONE IS REAL?', 0.7);
+    return true;
+  }
+  if (kind === 'REVEAL') {
+    fx.emit('sparkle', b.x, b.y, b.z, 1.4, '#ffffff');
+    audio?.tone(1480, 0.14, 0.09);
+    if (b.team !== myTeam()) say('THAT ONE!', 0.4);
+    return true;
+  }
+  if (kind === 'COMET!') {
+    fx.emit('flame', b.x, b.y, b.z, 2.2, kit.color);
+    snd('overdrive', mine ? 0.6 : 0.35, 0.85);
+    audio?.sweep(80, 30, 0.3, 0.35);
+    if (mine) { rumble(40); hype = 1; }
+    say(mine || ally ? 'COMET!' : 'INCOMING COMET!', 0.6);
+    return true;
+  }
+  if (kind === 'BOUNCED!') {
+    const v = N.ps[extra.by ?? -1];
+    fx.emit('impact', v ? v.x : p.x, 1, v ? v.z : p.z, 1.3);
+    fx.emit('flame', p.x, p.y + 1, p.z, 1, kit.color);
+    snd('steal', 0.5, 0.7);
+    audio?.hit(140, 0.22, 0.32);
+    if (mine || extra.by === ME) rumble(extra.by === ME ? 50 : 30);
+    if ((mine || extra.by === ME) && !T.reduce && role === 'solo') hitStop = 0.06;
+    say(extra.by === ME ? 'FLATTENED' : mine ? 'BOUNCED OFF!' : 'BOUNCED!', 0.55);
+    return true;
+  }
+  if (kind === 'SNATCH!') {
+    fx.emit('sparkle', b.x, b.y, b.z, 1.4, kit.color);
+    fx.emit('impact', b.x, b.y, b.z, 0.9);
+    snd('steal', 0.65, 1.25);
+    if (mine) { rumble(35); hype = Math.max(hype, 0.7); audio?.tone(1175, 0.18, 0.1); }
+    if (N.looseFrom === ME || (N.ps[ME].team !== p.team)) rumble(40);
+    say(mine ? 'SNATCHED!' : ally ? 'SNATCH!' : 'PICKPOCKETED!', 0.6);
+    return true;
+  }
+  return false;
 }
 
 // ---------------------------------------------------------------- Menu actions
@@ -556,7 +655,7 @@ async function joinGame(code) {
   session.on('snap', (s) => mirror?.receive(s));
   session.on('ev', (m) => {
     if (!inMatch) return;
-    if (m.i === ME && (HITS.includes(m.k) || m.k === 'DIVE')) return; // already predicted locally
+    if (m.i === ME && (HITS.includes(m.k) || m.k === 'DIVE' || SELF_ABILITY.includes(m.k))) return; // already predicted locally
     onEvent(m.k, m.i, m.x);
   });
   session.on('bye', () => { if (session) { leaveSession(); show('home'); toast('The host ended the session'); } });
@@ -699,6 +798,37 @@ for (const k of ['kick', 'jump', 'dash', 'fake', 'slide', 'catch', 'pass']) {
   $('#actions').append(b);
 }
 
+// Ability button: kit icon with a cooldown sweep. Fires on finger-down like Kick.
+const abilityB = $('#ability');
+abilityB.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  initAudio();
+  taps.add('ability');
+  if (!T.reduce) abilityB.animate([{ scale: 0.82 }, { scale: 1.1 }, { scale: 1 }], { duration: 200 });
+});
+let abilityKit = -1;
+function drawAbility(replaying) {
+  const p = N.ps[ME], k = KITS[p.kit];
+  abilityB.hidden = !N.abilities || replaying || N.goal >= 0;
+  if (abilityB.hidden) return;
+  if (abilityKit !== p.kit) {
+    abilityKit = p.kit;
+    abilityB.style.setProperty('--kc', k.color);
+    abilityB.querySelector('path').setAttribute('d', KIT_ICONS[k.ability.key]);
+    abilityB.querySelector('b').textContent = k.ability.name;
+  }
+  abilityB.querySelector('kbd').textContent = (T.keys[11] || 'KeyG').replace(/^Key|^Digit/, '');
+  const active = (p.kit === 2 ? p.armed : p.abil) > 0 && p.kit !== 3;
+  const ready = abilityReady(N, ME);
+  abilityB.classList.toggle('ready', ready);
+  abilityB.classList.toggle('active', active);
+  abilityB.style.setProperty('--cd', (active ? 1 : 1 - p.cool / k.ability.cooldown) * 360 + 'deg');
+  const label = active ? (p.kit === 2 ? p.armed : p.abil).toFixed(1) : p.cool > 0 ? String(Math.ceil(p.cool)) : '';
+  const span = abilityB.querySelector('span');
+  if (span.textContent !== label) span.textContent = label;
+}
+
 let padPrev = [];
 function pollPad(dt) {
   const p = navigator.getGamepads?.()[0];
@@ -711,7 +841,8 @@ function pollPad(dt) {
     if (!down || padPrev[i]) return;
     if (playing) {
       if (i === 9) show('pause');
-      else if (i === 3) toggleCam();
+      else if (i === 8) toggleCam();
+      else if (i === 3) taps.add('ability');
       else if (i === 4) taps.add('catch');
       else if (i === 12) taps.add('pass');
       else { const k = ['jump', 'dash', 'slide', '', '', '', 'fake', 'kick'][i]; if (k) taps.add(k); }
@@ -726,7 +857,8 @@ function pollPad(dt) {
 function readInput() {
   const k = (i) => Number(keys.has(T.keys[i]));
   const inp = { ...emptyInput(), x: k(3) - k(2) || stickX, z: k(1) - k(0) || stickY, sprint: !!k(7) || !!padPrev[5] || Math.hypot(stickX, stickY) > 0.97 };
-  for (const t of ['kick', 'fake', 'dash', 'slide', 'jump', 'catch', 'pass']) inp[t] = taps.has(t);
+  for (const t of ['kick', 'fake', 'dash', 'slide', 'jump', 'catch', 'pass', 'ability']) inp[t] = taps.has(t);
+  if (k(11)) inp.ability = true;
   taps.clear();
   return Object.assign(inp, rot(inp.x, inp.z, rig.yaw));
 }
@@ -747,6 +879,7 @@ function drawHud(replaying, view) {
   const ready = !replaying && (N.kickCue(ME) || firstTime || tackle === 'poke' || strike);
   const hit = replaying ? undefined : intercept(N, ME);
   hud.classList.toggle('ready', ready);
+  drawAbility(replaying);
   hud.classList.toggle('high', !!hit?.jump);
   hud.classList.toggle('decider', N.mode < 0 && Math.max(...N.score) >= 6);
   hud.style.setProperty('--heat', clamp((N.b.speed - 11) / 25, 0, 1) * 100 + '%');
@@ -811,7 +944,7 @@ function drawHud(replaying, view) {
                     : N.carrier === mate ? (N.passes === 2 ? 'TEAMMATE FINISHING' : 'CALL FOR THE BALL')
                       : hot ? 'KICK TO RETURN' : tackle === 'poke' ? 'KICK TO POKE IT LOOSE!' : tackle === 'slide' ? 'SLIDE TO TACKLE!'
                         : N.carrier >= 0 && N.ps[N.carrier].team !== mine ? 'CLOSE DOWN THE CARRIER' : 'KICK OR CATCH ON GOLD';
-    set('#tip', coarse ? tip + (N.mode === 0 ? btn('repeat', '↻') : '') : tip + '　　 C　 CATCH　　 V　 ' + (carrying ? 'PASS' : 'CALL') + '　　 ' + (N.mode === 0 ? 'T　 RESET' : 'Q　 BALL CAM'));
+    set('#tip', coarse ? tip + (N.mode === 0 ? btn('repeat', '↻') : '') : tip + '　　 C　 CATCH　　 V　 ' + (carrying ? 'PASS' : 'CALL') + '　　 ' + (N.mode === 0 ? 'T　 RESET' : 'Q　 BALL CAM') + (N.abilities ? '　　 ' + (T.keys[11] || 'KeyG').replace(/^Key|^Digit/, '') + '　 ' + KITS[p.kit].ability.name.toUpperCase() : ''));
   }
   const mateEl = $('#mate');
   const off = mateScr.z > 1 || Math.abs(mateScr.x) > 0.88 || Math.abs(mateScr.y) > 0.82;
@@ -890,7 +1023,7 @@ function frame(now) {
       const holding = role === 'host' && waitingFor.size > 0 && performance.now() < holdUntil;
       if (!holding) N.step(inputs);
       if (role === 'host') {
-        for (let i = 0; i < 4; i++) if (pendingRemote[i]) Object.assign(pendingRemote[i], { pass: false, kick: false, catch: false });
+        for (let i = 0; i < 4; i++) if (pendingRemote[i]) Object.assign(pendingRemote[i], { pass: false, kick: false, catch: false, ability: false });
         if (++snapTick % 4 === 0) session.broadcast(NET.snapshot(N));
       }
     }

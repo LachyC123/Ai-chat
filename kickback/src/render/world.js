@@ -11,6 +11,7 @@ import { createAthlete } from './athlete.js';
 import { createScenery } from './scenery.js';
 import { createCourt } from './court.js';
 import { createFx } from './fx.js';
+import { createAbilityFx } from './abilities3d.js';
 import { createRibbon, createFlares, createStreamers, createCrowd, createBallTrail, createBallGlow, createNet, createConfetti } from './effects3d.js';
 
 const INK = 0x22204b, CREAM = 0xfff2cc, RED = 0xff4926, CYAN = 0x00d9ef, GOLD = 0xffc324;
@@ -168,6 +169,7 @@ export function createWorld(canvas, opts = {}) {
   block(ball, CREAM, 0, 0, 0, 1, 1, 1, 1);
   const scenery = createScenery(scene, ball, opts.onProgress);
   const trail = createBallTrail(scene);
+  const abilityFx = createAbilityFx(scene, fx, ball);
   const glow = createBallGlow(scene);
   const confetti = createConfetti(scene);
   const falling = Array.from({ length: 22 }, (_, t) => block(scene, [GOLD, CYAN, RED, CREAM][t % 4], 0, 0, 0, 0.14, 0.27, 0.04));
@@ -320,8 +322,10 @@ export function createWorld(canvas, opts = {}) {
     else ball.rotation.set(spin.x, spin.y, 0);
     ball.scale.set(1 - squash, 1 - squash, 1 + squash);
     ballRing.position.set(b.x, 0.05, b.z);
-    trail(m, ball.visible && m.carrier < 0, view.alt);
-    glow(ball.position, m.carrier >= 0 ? 14 : b.speed, m.charge, ball.visible && quality > 0, time);
+    // While a Phantom Shot is unrevealed the real ball must look exactly like its decoys.
+    trail(m, ball.visible && m.carrier < 0 && !b.ph, view.alt);
+    glow(ball.position, m.carrier >= 0 ? 14 : b.speed, m.charge, ball.visible && quality > 0 && !b.ph, time);
+    abilityFx(m, { frozen, replay, hidden, ballVisible: ball.visible });
 
     // Camera: orbit behind the local athlete, with gentle positional smoothing.
     const sy = Math.sin(view.yaw), cy = Math.cos(view.yaw), pitch = view.pitch || 0;

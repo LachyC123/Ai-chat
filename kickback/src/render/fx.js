@@ -51,8 +51,9 @@ export function createFx(scene) {
     m.visible = true;
   }
 
-  function emit(type, x, y, z, power = 1) {
-    items.push({ type, x, y, z, age: 0, life: type === 'goal' ? 0.82 : type === 'dust' ? 0.24 : 0.4, power, seed: Math.random() * 9 });
+  function emit(type, x, y, z, power = 1, color = GOLD) {
+    const life = type === 'goal' ? 0.82 : type === 'dust' ? 0.24 : type === 'flame' ? 0.6 : type === 'sparkle' ? 0.7 : 0.4;
+    items.push({ type, x, y, z, age: 0, life, power, color, seed: Math.random() * 9 });
     if (type === 'dash') zoom = 1;
     if (type === 'impact' || type === 'goal' || type === 'land') shake = Math.max(shake, power);
   }
@@ -117,7 +118,37 @@ export function createFx(scene) {
       g.translate(((v.x + 1) * W) / 2, ((1 - v.y) * H) / 2);
       g.globalAlpha = 1 - t;
       g.scale(s, s);
-      if (e.type === 'charge') {
+      if (e.type === 'flame') {
+        // A licking crown of fire: tongues that rise and curl away from the centre.
+        for (let k = 0; k < 14; k++) {
+          const a = k * 0.449 + e.seed, rise = n * (0.6 + 0.5 * Math.sin(k * 7.1) ** 2), w = 0.09 * (1 - t) + 0.02;
+          const ox = Math.cos(a) * (0.25 + 0.55 * n), oy = -rise - 0.1 * Math.sin(a * 3);
+          g.fillStyle = [e.color, GOLD, CREAM, e.color][k % 4];
+          g.beginPath();
+          g.moveTo(ox - w, oy + 0.22);
+          g.quadraticCurveTo(ox + Math.sin(a + n * 5) * 0.12, oy - 0.25, ox + w * 0.2, oy - 0.42 * (1 - t));
+          g.quadraticCurveTo(ox + w, oy - 0.05, ox + w, oy + 0.22);
+          g.fill();
+        }
+      } else if (e.type === 'sparkle') {
+        // A ring of four-point stars and a shock circle in the athlete's colour.
+        g.strokeStyle = e.color;
+        g.lineWidth = 0.05 * (1 - t);
+        g.beginPath();
+        g.arc(0, 0, 0.25 + 0.9 * n, 0, Math.PI * 2);
+        g.stroke();
+        for (let k = 0; k < 10; k++) {
+          const a = k * 0.628 + e.seed + n * 1.4, r = 0.2 + n * (0.75 + 0.3 * Math.sin(k * 5.3)), sz = 0.11 * (1 - t) * (k % 3 ? 1 : 1.6);
+          g.save();
+          g.translate(Math.cos(a) * r, Math.sin(a) * r);
+          g.rotate(n * 3 + k);
+          g.fillStyle = k % 2 ? CREAM : e.color;
+          g.beginPath();
+          for (let q = 0; q < 8; q++) { const rr = q % 2 ? sz * 0.28 : sz; g.lineTo(Math.cos((q * Math.PI) / 4) * rr, Math.sin((q * Math.PI) / 4) * rr); }
+          g.fill();
+          g.restore();
+        }
+      } else if (e.type === 'charge') {
         const r = 0.32 + 0.89 * n;
         g.rotate(e.seed + 0.34 * n);
         if (burst.width === 512) g.drawImage(burst, -r, -r, 2 * r, 2 * r);

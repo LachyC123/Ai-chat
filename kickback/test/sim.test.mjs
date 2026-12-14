@@ -1,4 +1,4 @@
-import { Match, emptyInput, intercept, DT } from '../src/sim/match.js';
+import { Match, emptyInput, intercept, DT, useAbility } from '../src/sim/match.js';
 let events = {}, finishes = {}, looseMax = 0, failures = 0;
 const check = (ok, msg) => { if (!ok) { failures++; console.log('FAIL:', msg); } };
 function run(ctrl, level, assist, humanAI, maxT = 600) {
@@ -92,6 +92,48 @@ for (const level of [1, 2]) {
   m.launch(1, 4, 1.2, false, 14, 0);
   for (let k = 0; k < 90; k++) m.step([emptyInput(), null, null, null]);
   check(Math.abs(m.ps[0].x + 4) < 1e-6, 'assist level ' + level + ' moved an idle player by ' + (m.ps[0].x + 4).toFixed(2));
+}
+// Athlete kits: every ability does its job.
+{
+  const fresh = (bodies) => { const m = new Match(-1, 1, { ctrl: ['human', 'human', 'human', 'human'], remote: [false, true, true, true], bodies }); m.wait = 0; m.ps.forEach((p) => (p.cool = 0)); return m; };
+  { // Kai: Blaze Run carrier shrugs off a slide tackle
+    const m = fresh([0, 1, 2, 3]), ev = []; m.event = (e) => ev.push(e);
+    const me = m.ps[0], d = m.ps[2]; me.x = 0; me.z = 2; d.x = 0.3; d.z = 0.6; m.take(0, 'CATCH!'); m.safeUntil = 0;
+    check(useAbility(m, 0), 'Blaze Run did not fire');
+    d.slide = 0.3;
+    m.step([emptyInput(), null, null, null]);
+    check(ev.includes('BOUNCED!') && m.carrier === 0 && d.stun > 0, 'Blaze Run carrier lost the ball to a slide');
+    check(!useAbility(m, 0), 'ability fired again during its cooldown');
+  }
+  { // Mimi: Blink to the carrier snatches the ball even through possession protection
+    const m = fresh([3, 1, 0, 2]), ev = []; m.event = (e) => ev.push(e);
+    const me = m.ps[0], c = m.ps[2]; me.x = -4; me.z = 3; c.x = 1; c.z = 0; m.take(2, 'CATCH!'); m.safeUntil = m.time + 5;
+    useAbility(m, 0, emptyInput());
+    m.step([emptyInput(), null, null, null]);
+    check(ev.includes('SNATCH!') && m.carrier === 0, 'Blink did not snatch the ball');
+  }
+  { // Zuri: Stasis Dome slows a rival shot and the timing ring knows it
+    const m = fresh([1, 0, 2, 3]), z = m.ps[0]; z.x = 0; z.z = 14;
+    m.b.x = 0; m.b.y = 1.2; m.b.z = 0; m.launch(1, 0, 1.2, false, 30, 0);
+    const before = intercept(m, 0).seconds; useAbility(m, 0); const after = intercept(m, 0).seconds;
+    let steps = 0; while (m.b.z < 14 && steps < 2000) { m.step([emptyInput(), null, null, null]); steps++; }
+    console.log('dome: ring', before.toFixed(2), '->', after.toFixed(2), 's, ball reached Zuri after', (steps * DT).toFixed(2), 's');
+    check(after > before + 0.15, 'Stasis Dome did not slow the shot');
+    check(Math.abs(steps * DT - after) < 0.08, 'timing ring disagrees with the slowed ball');
+  }
+  { // Rocco: Phantom Shot hides the ring from rivals until the reveal
+    const m = fresh([2, 0, 1, 3]), ev = []; m.event = (e) => ev.push(e);
+    const r = m.ps[0]; r.x = 0; r.z = 2; m.take(0, 'CATCH!'); useAbility(m, 0);
+    m.ps[2].x = 0; m.ps[2].z = -16;
+    m.step([{ ...emptyInput(), kick: true, x: 0.6 }, null, null, null]);
+    check(ev.includes('PHANTOM!') && intercept(m, 2) === undefined, 'Phantom Shot did not hide the real ball');
+    let steps = 0; while (m.b.ph && steps < 1000) { m.step([emptyInput(), null, null, null]); steps++; }
+    check(ev.includes('REVEAL') && !!intercept(m, 2), 'Phantom Shot never revealed');
+  }
+  { // Abilities stay off in training drills
+    const m = new Match(2, 1, {}); m.ps[0].cool = 0;
+    check(!useAbility(m, 0), 'ability fired in a drill');
+  }
 }
 console.log('longest loose ball', looseMax.toFixed(2) + 's');
 check(looseMax < 12, 'a loose ball went unclaimed for too long');

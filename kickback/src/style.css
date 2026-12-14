@@ -1438,3 +1438,282 @@ main:has(.lobby) { background: linear-gradient(120deg, #170b3dd0, #101032f0), ur
   box-shadow: 0 0 0 4px #ffd329, 0 0 20px 6px #ff6a00;
   animation: readyPulse 0.45s ease-in-out infinite alternate;
 }
+
+/* ---------------------------------------------------------------- Abilities */
+#ability {
+  --kc: #ffdd31;
+  --cd: 360deg;
+  pointer-events: auto;
+  touch-action: none;
+  position: absolute;
+  right: 4%;
+  bottom: 7%;
+  width: 82px;
+  height: 82px;
+  border-radius: 50%;
+  border: 0;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  background:
+    radial-gradient(circle, #160f3a 58%, transparent 59.5%),
+    conic-gradient(var(--kc) var(--cd), #ffffff26 var(--cd));
+  box-shadow: 0 4px 14px #0d07306b;
+  transition: box-shadow 0.25s;
+}
+#ability[hidden] {
+  display: none;
+}
+#ability svg {
+  width: 34px;
+  height: 34px;
+  color: var(--kc);
+  opacity: 0.35;
+  grid-area: 1 / 1;
+  transition: opacity 0.2s, transform 0.2s;
+}
+#ability b {
+  position: absolute;
+  bottom: -19px;
+  left: 50%;
+  translate: -50%;
+  white-space: nowrap;
+  font: italic 700 12px Barlow Condensed;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  text-shadow: 1px 1px 2px #120a3c;
+}
+#ability span {
+  grid-area: 1 / 1;
+  font: 400 26px Anton;
+  text-shadow: 0 2px 4px #0c0728;
+}
+#ability kbd {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  background: #fff;
+  color: #160f3a;
+  border-radius: 6px;
+  padding: 1px 6px;
+  font: 700 12px Barlow;
+}
+#ability.ready svg,
+#ability.active svg {
+  opacity: 1;
+  transform: scale(1.12);
+}
+#ability.ready {
+  box-shadow:
+    0 0 0 3px #fff,
+    0 0 26px 6px var(--kc);
+}
+#hud:not(.reduced) #ability.ready {
+  animation: 1.4s ease-in-out infinite abilityPulse;
+}
+@keyframes abilityPulse {
+  50% {
+    box-shadow:
+      0 0 0 4px #fff,
+      0 0 38px 12px var(--kc);
+  }
+}
+#ability.active {
+  background:
+    radial-gradient(circle, color-mix(in srgb, var(--kc) 35%, #160f3a) 58%, transparent 59.5%),
+    conic-gradient(var(--kc) var(--cd), #ffffff26 var(--cd));
+  box-shadow: 0 0 30px 10px var(--kc);
+}
+#ability.active span {
+  font-size: 15px;
+  align-self: end;
+  margin-bottom: 7px;
+}
+#ability.active svg {
+  margin-bottom: 10px;
+}
+@media (pointer: coarse) {
+  #ability {
+    width: 70px;
+    height: 70px;
+    right: calc(3% + 112px);
+    bottom: calc(10% + 148px);
+  }
+  #ability kbd {
+    display: none;
+  }
+  #ability svg {
+    width: 29px;
+    height: 29px;
+  }
+}
+@media (pointer: coarse) and (orientation: portrait) {
+  #ability {
+    zoom: 0.87;
+  }
+}
+@media (pointer: coarse) and (height<=440px) {
+  #ability {
+    zoom: 0.85;
+  }
+}
+@media (pointer: coarse) and (height<=355px) {
+  #ability {
+    zoom: 0.74;
+  }
+}
+
+/* Athlete select: role tags and the kit panel */
+.roster > div button small {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  letter-spacing: 0.08em;
+  color: var(--kc);
+}
+.roster > div button.selected small {
+  color: var(--ink);
+}
+.roster small svg {
+  width: 1.4em;
+  height: 1.4em;
+}
+.roster .kit {
+  --kc: #ffdd31;
+  display: flex;
+  gap: 1.4vw;
+  margin: 3vh auto 0;
+  transform: skew(-5deg);
+}
+.roster .kit > div {
+  flex: 1;
+  position: relative;
+  background: #120c35e6;
+  border: 2px solid #ffffff2a;
+  border-left: 6px solid var(--kc);
+  padding: 0.9em 1em 0.9em 4.2em;
+  text-align: left;
+  font-size: clamp(10px, 1.15vw, 15px);
+}
+.roster .kit > div.active {
+  background: linear-gradient(100deg, color-mix(in srgb, var(--kc) 28%, #120c35) 0%, #120c35e6 55%);
+  border-color: var(--kc);
+}
+.roster .kit i {
+  position: absolute;
+  left: 0.8em;
+  top: 0.9em;
+  width: 2.6em;
+  height: 2.6em;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--kc);
+  background: #ffffff14;
+}
+.active.kit i,
+.roster .kit .active i {
+  color: #160f3a;
+  background: var(--kc);
+  box-shadow: 0 0 16px var(--kc);
+}
+.roster .kit i svg {
+  width: 62%;
+  height: 62%;
+}
+.roster .kit small {
+  color: var(--kc);
+  letter-spacing: 0.14em;
+  font-weight: 700;
+  font-size: 0.8em;
+}
+.roster .kit b {
+  display: block;
+  font: 400 1.7em Anton;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+.roster .kit p {
+  margin: 0.2em 0 0;
+  line-height: 1.3;
+  opacity: 0.9;
+}
+@media (orientation: portrait) {
+  .roster .kit {
+    flex-direction: column;
+    font-size: 2.6vw;
+  }
+  .roster .kit > div {
+    font-size: 2.6vw;
+  }
+}
+@media (height<=500px) and (orientation: landscape) {
+  .roster .kit {
+    margin-top: 1.5vh;
+  }
+  .roster .kit p {
+    font-size: 0.92em;
+  }
+  .roster img {
+    max-height: 30vh;
+  }
+}
+
+/* Intro cards and lobby picks show roles too */
+.introPlayer span {
+  display: block;
+  color: var(--kc);
+  background: #160f3a;
+  font: italic 700 min(1.6vw, 2.2vh) Barlow Condensed;
+  letter-spacing: 0.12em;
+  padding: 0.15em 0;
+}
+.picks button {
+  position: relative;
+}
+.picks button span {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #160f3add;
+  display: grid;
+  place-items: center;
+}
+.picks button span svg {
+  width: 15px;
+  height: 15px;
+}
+main:has(.roster) {
+  overflow-y: auto;
+}
+@media (orientation: portrait) {
+  .roster {
+    padding: 2vh 0 3vh;
+  }
+  .roster h2 {
+    margin: 0 0 1vh;
+    font-size: 8vw;
+  }
+  .roster img {
+    max-height: 15vh;
+  }
+  .roster .kit {
+    gap: 1.2vh;
+    margin-top: 2vh;
+  }
+  .roster .kit > div {
+    font-size: max(10px, 2.5vw);
+    padding: 0.7em 0.8em 0.7em 3.8em;
+  }
+  .roster .kit b {
+    font-size: 1.45em;
+  }
+  .roster aside {
+    margin-top: 2.2vh;
+    flex-wrap: wrap;
+  }
+}
