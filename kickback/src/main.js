@@ -86,11 +86,15 @@ function rumble(ms) {
 
 // ---------------------------------------------------------------- Camera rig
 const rot = (x, z, a) => { const c = Math.cos(a), s = Math.sin(a); return { x: c * x - s * z, z: s * x + c * z }; };
+// Steering frame: the camera angle the stick steers by. It is locked while the stick is held, so
+// Ball Cam turning to follow the ball never drags your run off course. Your own look drags still
+// re-aim it, and it catches up with the camera when you let go or change direction.
+let steerYaw = 0, steerDir = null;
 const rig = {
   // pref: the player's Ball Cam choice. A drag only borrows the camera; it hands back after a moment.
   yaw: 0, pitch: 0, tracking: true, pref: true, lastLook: 0, base: 0,
-  reset(base = this.base) { this.base = base; this.yaw = base; this.pitch = 0; this.tracking = this.pref; },
-  rotate(dx, dy) { this.tracking = false; this.lastLook = performance.now(); this.yaw += dx; this.pitch = clamp(this.pitch + dy, -0.32, 0.76); },
+  reset(base = this.base) { this.base = base; this.yaw = steerYaw = base; steerDir = null; this.pitch = 0; this.tracking = this.pref; },
+  rotate(dx, dy) { this.tracking = false; this.lastLook = performance.now(); this.yaw += dx; steerYaw += dx; this.pitch = clamp(this.pitch + dy, -0.32, 0.76); },
   follow(dx, dz, dt, slow) {
     if (!this.tracking) return;
     if (Math.hypot(dx, dz) > 1.1) {
@@ -901,7 +905,12 @@ function readInput() {
   for (const t of ['kick', 'fake', 'dash', 'slide', 'jump', 'catch', 'pass', 'ability']) inp[t] = taps.has(t);
   if (k(11)) inp.ability = true;
   taps.clear();
-  return Object.assign(inp, rot(inp.x, inp.z, rig.yaw));
+  if (Math.hypot(inp.x, inp.z) < 0.2) { steerYaw = rig.yaw; steerDir = null; }
+  else {
+    const dir = Math.atan2(inp.x, inp.z), d = steerDir === null ? 9 : Math.abs(Math.atan2(Math.sin(dir - steerDir), Math.cos(dir - steerDir)));
+    if (d > 0.8) { steerYaw = rig.yaw; steerDir = dir; } // a fresh push or a real change of direction
+  }
+  return Object.assign(inp, rot(inp.x, inp.z, steerYaw));
 }
 
 // ---------------------------------------------------------------- HUD
