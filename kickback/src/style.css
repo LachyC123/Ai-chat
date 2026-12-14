@@ -1426,3 +1426,11 @@ main:has(.lobby) { background: linear-gradient(120deg, #170b3dd0, #101032f0), ur
   .menu { top: 41%; gap: 0.6em; }
   .choice { height: 2.15em; }
 }
+
+/* Tackle cue: the slide button lights up when a slide tackle would land. */
+#actions button.cue {
+  background: #ff5a2b;
+  color: #fff;
+  box-shadow: 0 0 0 4px #ffd329, 0 0 20px 6px #ff6a00;
+  animation: readyPulse 0.45s ease-in-out infinite alternate;
+}

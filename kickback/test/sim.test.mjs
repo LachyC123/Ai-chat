@@ -1,12 +1,20 @@
 import { Match, emptyInput, intercept, DT } from '../src/sim/match.js';
-let events = {};
+let events = {}, finishes = {}, looseMax = 0, failures = 0;
+const check = (ok, msg) => { if (!ok) { failures++; console.log('FAIL:', msg); } };
 function run(ctrl, level, assist, humanAI, maxT = 600) {
   const m = new Match(-1, level, { ctrl, assist });
-  m.event = (k) => (events[k] = (events[k] || 0) + 1);
-  let steps = 0;
+  m.event = (k) => {
+    events[k] = (events[k] || 0) + 1;
+    if (k === 'GOAL!') finishes[m.finish] = (finishes[m.finish] || 0) + 1;
+  };
+  let steps = 0, looseFor = 0;
   while (!m.over && m.time < maxT) {
     const inputs = [0,1,2,3].map(i => ctrl[i] === 'human' ? humanAI(m, i) : null);
     m.step(inputs); steps++;
+    looseFor = m.loose ? looseFor + DT : 0;
+    looseMax = Math.max(looseMax, looseFor);
+    for (const p of m.ps) check(Math.abs(p.x) <= 11.4 && Math.abs(p.z) <= 19.6, 'player out of court');
+    if (m.carrier < 0 && m.receiver < 0 && !m.loose && m.wait <= 0) check(Math.abs(m.b.x) < 11.6, 'ball flight outside walls x=' + m.b.x.toFixed(2));
   }
   return m;
 }
@@ -25,8 +33,11 @@ function human(m, i) {
 }
 for (const lvl of [0,1,2,3]) {
   events = {};
-  const m = run(['bot','bot','bot','bot'], lvl, [1,1,1,1], null);
-  console.log('bots lvl', lvl, 'score', m.score, 'time', m.time.toFixed(0), 'over', m.over);
+  finishes = {};
+  const m = run(['bot','bot','bot','bot'], lvl, [1,1,1,1], null, 1500);
+  console.log('bots lvl', lvl, 'score', m.score, 'time', m.time.toFixed(0), 'over', m.over, 'goals by', JSON.stringify(finishes),
+    'tackles', (events['TACKLE!'] || 0) + '/' + (events['POKE!'] || 0), 'jukes', events['JUKE!'] || 0, 'fumbles', events['FUMBLE!'] || 0, 'recoveries', events['RECOVER!'] || 0);
+  check(m.over, 'bot match at level ' + lvl + ' did not finish');
 }
 for (const assist of [0,1,2]) {
   let saves=0, goalsAgainst=0, dives=0;
@@ -34,3 +45,42 @@ for (const assist of [0,1,2]) {
   console.log('assist', assist, 'human saves', saves, 'dives', dives, 'goals against', goalsAgainst);
 }
 console.log(events);
+
+// Possession scenarios: a greedy human carrier gets knocked off the ball; a pressing human wins it back;
+// a juking carrier dodges at least one challenge.
+const clampv = (v) => Math.max(-1, Math.min(1, v));
+function greedy(m, i, juke) {
+  const inp = emptyInput(), p = m.ps[i];
+  if (m.carrier === i) {
+    inp.z = -p.side;
+    const near = m.ps.find((q) => q.team !== p.team && Math.hypot(q.x - p.x, q.z - p.z) < 2.2);
+    if (juke && near && p.dash) { inp.dash = true; inp.x = near.x > p.x ? -1 : 1; }
+    if (m.hold < 0.15) inp.kick = true;
+    return inp;
+  }
+  if (m.loose) { inp.x = clampv(m.b.x - p.x); inp.z = clampv(m.b.z - p.z); return inp; }
+  if (m.carrier >= 0 && m.ps[m.carrier].team !== p.team) {
+    const c = m.ps[m.carrier], d = Math.hypot(c.x - p.x, c.z - p.z);
+    inp.x = clampv(c.x - p.x); inp.z = clampv(c.z - p.z); inp.sprint = true;
+    if (d < 1.4 && Math.random() < 0.1) inp.kick = true;
+    return inp;
+  }
+  const h = intercept(m, i);
+  if (h && h.seconds < 0.9) inp.x = clampv((h.x - p.x) * 0.4);
+  if (h && m.b.speed < 26 && h.seconds < 0.3) inp.catch = true;
+  inp.z = clampv((i % 2 ? 7 : 16) * p.side - p.z);
+  return inp;
+}
+for (const juke of [false, true]) {
+  events = {};
+  const m = run(['human', 'human', 'bot', 'bot'], 2, [1, 1, 1, 1], (mm, i) => greedy(mm, i, juke), 240);
+  const knocked = (events['TACKLE!'] || 0) + (events['POKE!'] || 0);
+  console.log(juke ? 'juking' : 'greedy', 'carrier: knocks', knocked, 'jukes', events['JUKE!'] || 0, 'recoveries', events['RECOVER!'] || 0, 'score', m.score);
+  check(knocked > 0, 'nobody was ever tackled');
+  check((events['RECOVER!'] || 0) > 0, 'loose balls were never recovered');
+  if (juke) check((events['JUKE!'] || 0) > 0, 'jukes never beat a challenge');
+}
+console.log('longest loose ball', looseMax.toFixed(2) + 's');
+check(looseMax < 12, 'a loose ball went unclaimed for too long');
+console.log(failures ? failures + ' FAILURES' : 'PASS');
+process.exit(failures ? 1 : 0);

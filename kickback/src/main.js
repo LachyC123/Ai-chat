@@ -1,5 +1,5 @@
 import './style.css';
-import { Match, DT, DRILLS, emptyInput, intercept, clamp, CATCH_LIMIT } from './sim/match.js';
+import { Match, DT, DRILLS, emptyInput, intercept, clamp, CATCH_LIMIT, CARRY_TIME, tackleCue, looseDist } from './sim/match.js';
 import { createAudio } from './audio.js';
 let NET = null; // networking is loaded on demand
 const loadNet = async () => (NET ??= await import('./net/net.js'));
@@ -81,6 +81,8 @@ const rig = {
 // ---------------------------------------------------------------- Game state
 let world = null;
 let N = new Match();
+// Test hook (?debug): exposes the live match for automated browser checks.
+if (new URLSearchParams(location.search).has('debug')) window.__kb = { get N() { return N; } };
 let playing = false, screen = '', inMatch = false, rebind = -1;
 let ME = 0;
 let session = null, role = 'solo', mirror = null, roster = null; // roster: per-slot {name, body}
@@ -181,7 +183,7 @@ function show(name) {
     const mine = myTeam(), won = N.score[mine] > N.score[mine ^ 1];
     if (won && T.sound) audio?.play('win', 0.64);
     const st = N.stats[ME];
-    const stats = [['Best rally', N.best], ['Returns', st.saves], ['Dive saves', st.dives], ['Assists', st.assists], ['Perfect', st.perfects], ['First time', st.firstTimes]];
+    const stats = [['Best rally', N.best], ['Returns', st.saves], ['Dive saves', st.dives], ['Assists', st.assists], ['Perfect', st.perfects], ['Tackles', st.tackles || 0]];
     main.innerHTML = '<section class="panel result"><div class="report"><small>SOLARA HEIGHTS　 /　 FINAL</small><h2>' + (won ? 'Victory!' : 'Defeat') + '</h2><div class="finalScore"><b>' + N.score[0] + '</b> — <b>' + N.score[1] + '</b></div><div class="stats">' +
       stats.map(([l, v]) => '<span><b>' + v + '</b>' + l + '</span>').join('') + '</div>' +
       (role === 'client' ? '<p>Waiting for the host…</p>' : btn(role === 'host' ? 'toLobby' : 'play', role === 'host' ? 'Back to lobby' : 'Rematch', 'selected')) + btn('leave', 'Main menu') +
@@ -311,7 +313,8 @@ async function startMatch(mode, opts = {}) {
 let waitingFor = new Set(), holdUntil = 0;
 
 // ---------------------------------------------------------------- Game events → juice
-const PASSY = ['CALL!', 'CATCH!', 'LINK!', 'ONE-TWO!', 'PASS!', 'STEAL!', 'INTERCEPT!'];
+const PASSY = ['CALL!', 'CATCH!', 'LINK!', 'ONE-TWO!', 'PASS!', 'STEAL!', 'INTERCEPT!', 'RECOVER!'];
+const KNOCKS = ['TACKLE!', 'POKE!', 'FUMBLE!'];
 const HITS = ['RETURN!', 'PERFECT!', 'DIVE SAVE!', 'SWITCH!', 'CATCH!'];
 function say(text, dur) {
   callout = text;
@@ -330,6 +333,29 @@ function onEvent(kind, who = -1, extra = {}) {
     if (mine) rumble(14);
     return;
   }
+  if (KNOCKS.includes(kind)) {
+    // The ball is knocked free: punchy impact on the challenge, and a big rumble for the victim.
+    const victim = N.looseFrom, robbed = victim === ME, tackler = kind !== 'FUMBLE!' ? N.ps[who] : null;
+    fx.emit('impact', b.x, b.y, b.z, kind === 'TACKLE!' ? 1.25 : 0.85);
+    if (tackler) fx.emit('dash', tackler.x, tackler.y + 0.5, tackler.z, kind === 'TACKLE!' ? 1.2 : 0.7);
+    snd('steal', kind === 'FUMBLE!' ? 0.35 : 0.62, kind === 'POKE!' ? 1.15 : 0.92);
+    snd('shoe', 0.4, 0.8);
+    audio?.hit(260, 0.18, kind === 'TACKLE!' ? 0.3 : 0.18);
+    if (mine || robbed) rumble(robbed ? 45 : 28);
+    if ((mine || robbed) && !T.reduce && role === 'solo') hitStop = kind === 'TACKLE!' ? 0.07 : 0.045;
+    if (mine) hype = Math.max(hype, 0.5);
+    say(robbed ? (kind === 'FUMBLE!' ? 'HELD TOO LONG' : 'TACKLED!') : kind === 'FUMBLE!' ? 'FUMBLE!' : kind, 0.55);
+    return;
+  }
+  if (kind === 'JUKE!') {
+    const p = N.ps[who];
+    fx.emit('dash', p.x, p.y + 1, p.z, 1.2);
+    snd('rush', mine ? 0.55 : 0.3, 1.35);
+    snd('shoe', 0.3, 1.2);
+    if (mine) { rumble(18); audio?.tone(740, 0.16, 0.1); hype = Math.max(hype, 0.5); }
+    say(mine ? 'JUKE!' : ally ? slotName(who).toUpperCase() + ' JUKE!' : 'JUKED!', 0.5);
+    return;
+  }
   if (PASSY.includes(kind)) {
     const isCall = kind === 'CALL!', isPass = kind === 'PASS!', link = kind === 'LINK!' || kind === 'ONE-TWO!';
     if (kind === 'STEAL!' || kind === 'INTERCEPT!') snd('steal', 0.56);
@@ -340,7 +366,7 @@ function onEvent(kind, who = -1, extra = {}) {
     if (!N.queuedShot) snd(isCall ? 'call' : isPass ? 'pass' : 'catchball', isCall ? 0.42 : 0.63);
     if (!isCall && !N.queuedShot && mine) rumble(link ? 19 : 11);
     if (!isCall && !N.queuedShot) fx.emit('jump', b.x, b.y, b.z, 0.78);
-    if (isCall || ally || N.receiver === ME || kind === 'STEAL!' || kind === 'INTERCEPT!')
+    if (isCall || ally || N.receiver === ME || kind === 'STEAL!' || kind === 'INTERCEPT!' || kind === 'RECOVER!')
       say(kind === 'CATCH!' && N.baseSpeed > 14 ? 'COOLED −20%' : link ? (b.speed >= 36 ? 'MAX SPEED' : N.charge === 2 ? 'ONE-TWO! +24%' : 'LINK! +16%') : kind, link ? 0.67 : 0.48);
     return;
   }
@@ -350,8 +376,8 @@ function onEvent(kind, who = -1, extra = {}) {
   fx.emit(goal ? 'goal' : 'impact', b.x, b.y, b.z, goal ? 2.2 : mine ? (kind === 'FIRST TIME!' ? 0.75 : 1.05) : 0.54);
   if (mine && !goal) rumble(kind === 'PERFECT!' || kind === 'FIRST TIME!' || kind === 'DIVE SAVE!' ? 32 : 15);
   if ((kind === 'PERFECT!' || kind === 'DIVE SAVE!') && mine) fx.emit('charge', b.x, b.y, b.z, kind === 'DIVE SAVE!' ? 1.8 : 1.44);
-  if (kind === 'COMBO!' || kind === 'FIRST TIME!') {
-    if (kind === 'FIRST TIME!') snd('breakaway', 0.42);
+  if (kind === 'COMBO!' || kind === 'FIRST TIME!' || kind === 'SCRAMBLE!') {
+    if (kind !== 'COMBO!') snd('breakaway', 0.42);
     fx.emit('charge', b.x, b.y, b.z, mine ? 2.1 : 1.35);
     snd('cannon', mine ? 0.62 : 0.32, N.charge === 2 ? 1.08 : 1);
   }
@@ -580,7 +606,7 @@ addEventListener('blur', () => keys.clear());
 oncontextmenu = (e) => e.preventDefault();
 
 // Is a kick meaningful right now? Used to fire touch kicks on finger-down with zero delay.
-const kickMatters = () => N.carrier === ME || N.receiver === ME || !!intercept(N, ME) || N.kickCue(ME);
+const kickMatters = () => N.carrier === ME || N.receiver === ME || !!intercept(N, ME) || N.kickCue(ME) || !!tackleCue(N, ME) || looseDist(N, ME) < 5;
 const pad = $('#pad');
 canvas.addEventListener('pointerdown', (e) => {
   if (!playing) return;
@@ -709,7 +735,9 @@ function drawHud(replaying, view) {
   const [ballScr, mateScr] = world.draw(view, { me: ME, yaw: rig.yaw, pitch: rig.pitch, tracking: rig.tracking, reduce: T.reduce, replay: replaying, alt: role === 'solo' && T.alt, dt: frameDt, hype });
   hud.classList.toggle('replaying', replaying);
   const firstTime = N.receiver === ME && (1 - N.b.t) * N.passTime <= 0.26;
-  const ready = !replaying && (N.kickCue(ME) || firstTime);
+  const tackle = replaying ? null : tackleCue(N, ME);
+  const strike = !replaying && looseDist(N, ME) < 2.2;
+  const ready = !replaying && (N.kickCue(ME) || firstTime || tackle === 'poke' || strike);
   const hit = replaying ? undefined : intercept(N, ME);
   hud.classList.toggle('ready', ready);
   hud.classList.toggle('high', !!hit?.jump);
@@ -728,7 +756,7 @@ function drawHud(replaying, view) {
   set('#score', '<div><b style="background:' + homeCol + '">' + (N.mode === 6 ? N.score[0] : N.mode > 0 ? N.stats[0].saves + N.stats[0].switches : N.score[0]) + '</b><small>' + label + '</small><b style="background:' + awayCol + '">' + N.score[1] + '</b></div>' + info);
   hud.style.setProperty('--team', (N.goal === 0) === (role === 'solo' && T.alt) ? '#00bfd1' : '#ff4922');
   hud.classList.toggle('countdown', !drill && N.wait > 0 && N.goal < 0);
-  const how = N.finish === 'RUN-IN' ? 'RUN-IN' : N.assistFrom >= 0 ? 'ASSIST ' + slotName(N.assistFrom).toUpperCase() : N.b.speed.toFixed(1) + ' M/S';
+  const how = N.finish === 'RUN-IN' ? 'RUN-IN' : N.finish === 'SCRAMBLE' ? 'SCRAMBLE' : N.assistFrom >= 0 ? 'ASSIST ' + slotName(N.assistFrom).toUpperCase() : N.b.speed.toFixed(1) + ' M/S';
   set('#goalDetails', !drill && N.goal >= 0 && !replaying ? (N.goal === mine ? 'YOUR TEAM' : 'RIVALS') + '　 /　 ' + (N.hits ? slotName(N.last).toUpperCase() : 'ACE') + '　 •　 ' + how : '');
   set('#hit', role === 'host' && waitingFor.size && performance.now() < holdUntil ? 'WAITING FOR PLAYERS' : replaying ? 'REPLAY' : N.feedback || (N.goal >= 0 ? callout : N.wait > 0 && !drill ? String(Math.ceil(N.wait)) : N.time < calloutUntil ? callout : ''));
   set('#timing', !replaying && N.time < timingUntil ? timing : '');
@@ -741,7 +769,7 @@ function drawHud(replaying, view) {
   const team = N.mode <= 0, someone = N.carrier >= 0 && !N.dribble, mate = ME ^ 1;
   const status = N.receiver >= 0
     ? N.receiver === ME ? (N.queuedShot && N.queuedBy === ME ? 'SHOT QUEUED' : firstTime ? 'KICK NOW' : 'RECEIVE') : 'PASS IN FLIGHT'
-    : N.dribble ? 'FREE PLAY' : someone ? (holding ? 'CARRY' : N.carrier === mate ? slotName(mate).toUpperCase() : 'RIVAL') + '　' + N.hold.toFixed(1) + 's'
+    : N.loose ? 'LOOSE BALL' : N.dribble ? 'FREE PLAY' : someone ? (holding ? 'CARRY' : N.carrier === mate ? slotName(mate).toUpperCase() : 'RIVAL') + '　' + N.hold.toFixed(1) + 's'
       : hot ? 'VOLLEY ONLY' : N.request[mine] > 0 ? 'PASS CALLED' : p.reach > 0 ? 'CATCH READY' : '';
   const live = team && !replaying && N.goal < 0 && N.wait <= 0;
   hud.classList.toggle('team', team);
@@ -749,25 +777,32 @@ function drawHud(replaying, view) {
   hud.classList.toggle('hot', hot);
   const carry = $('#carry');
   carry.hidden = !live || !status;
-  carry.classList.toggle('low', hot || (someone && N.hold < 1));
-  carry.style.setProperty('--clock', someone ? Math.max(0, N.hold / 3) * 100 + '%' : '100%');
+  carry.classList.toggle('low', hot || N.loose || (someone && N.hold < 1));
+  carry.style.setProperty('--clock', someone ? Math.max(0, N.hold / CARRY_TIME) * 100 + '%' : '100%');
   set('#carry', status);
   const passB = $('[data-control=pass]'), catchB = $('[data-control=catch]'), kickB = $('[data-control=kick]');
+  const dashB = $('[data-control=dash]'), slideB = $('[data-control=slide]');
   const label2 = (el, s) => { if (el.lastChild.textContent !== s) el.lastChild.textContent = s; };
   label2(passB, carrying ? 'Pass' : 'Call');
-  label2(kickB, firstTime ? 'Volley' : holding ? 'Shoot' : 'Kick');
+  label2(kickB, firstTime ? 'Volley' : holding ? 'Shoot' : tackle === 'poke' ? 'Poke' : strike ? 'Strike' : 'Kick');
+  label2(dashB, holding && N.mode < 0 ? 'Juke' : 'Dash');
+  label2(slideB, tackle ? 'Tackle' : 'Slide');
+  slideB.classList.toggle('cue', tackle === 'slide');
+  dashB.disabled = holding && !p.dash;
   passB.disabled = (N.passes >= 2 && N.b.team === mine) || N.receiver === ME;
-  catchB.disabled = holding || hot || N.receiver >= 0 || (N.carrier >= 0 && N.carrier !== ME);
+  catchB.disabled = holding || hot || N.loose || N.receiver >= 0 || (N.carrier >= 0 && N.carrier !== ME);
   if (live) {
     const tip = N.mode === 0 && N.carrier < 0 && N.receiver < 0 ? 'SHOT IN FLIGHT'
       : firstTime ? 'KICK FOR A FIRST-TIME SHOT'
         : hit?.jump ? 'JUMP TO THE CYAN RING'
           : hit && Math.abs(hit.x - p.x) > N.reachOf(ME) + 0.2 && hit.seconds < 0.45 ? 'KICK TO DIVE!'
             : hit && Math.abs(hit.x - p.x) > 1.55 ? ((hit.x > p.x) === (mine === 0) ? 'MOVE RIGHT　 »' : '«　 MOVE LEFT')
-              : N.dribble ? 'PASS FOR SPEED　 •　 KICK TO SHOOT'
-                : holding ? (N.passes === 2 ? 'OVERDRIVE　 •　 SHOOT OR RUN IN' : 'SHOOT　 /　 PASS　 /　 RUN IN')
-                  : N.carrier === mate ? (N.passes === 2 ? 'TEAMMATE FINISHING' : 'CALL FOR THE BALL')
-                    : hot ? 'KICK TO RETURN' : N.carrier >= 0 && N.ps[N.carrier].team !== mine ? 'SLIDE TO STEAL' : 'KICK OR CATCH ON GOLD';
+              : N.loose ? (strike ? 'RUN OVER IT　 •　 KICK TO STRIKE FIRST TIME' : 'LOOSE BALL　 —　 GET TO IT!')
+                : N.dribble ? 'PASS FOR SPEED　 •　 KICK TO SHOOT'
+                  : holding ? (N.passes === 2 ? 'OVERDRIVE　 •　 SHOOT OR RUN IN' : N.hold < 1 ? 'GET RID OF IT!' : 'SHOOT　 /　 PASS　 /　 DASH TO JUKE')
+                    : N.carrier === mate ? (N.passes === 2 ? 'TEAMMATE FINISHING' : 'CALL FOR THE BALL')
+                      : hot ? 'KICK TO RETURN' : tackle === 'poke' ? 'KICK TO POKE IT LOOSE!' : tackle === 'slide' ? 'SLIDE TO TACKLE!'
+                        : N.carrier >= 0 && N.ps[N.carrier].team !== mine ? 'CLOSE DOWN THE CARRIER' : 'KICK OR CATCH ON GOLD';
     set('#tip', coarse ? tip + (N.mode === 0 ? btn('repeat', '↻') : '') : tip + '　　 C　 CATCH　　 V　 ' + (carrying ? 'PASS' : 'CALL') + '　　 ' + (N.mode === 0 ? 'T　 RESET' : 'Q　 BALL CAM'));
   }
   const mateEl = $('#mate');

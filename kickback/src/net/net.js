@@ -1,5 +1,5 @@
 import { Peer } from 'peerjs';
-import { DT, clamp, emptyInput, movePlayer, tryDive, assistInput } from '../sim/match.js';
+import { DT, clamp, emptyInput, movePlayer, tryDive, assistInput, looseBall } from '../sim/match.js';
 
 const PREFIX = 'kickback-v2-room-';
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -149,12 +149,12 @@ export class ClientSession extends Emitter {
 const r3 = (v) => Math.round(v * 1000) / 1000;
 // Fields a client simulates for its own athlete.
 const OWN = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'run', 'stride', 'pose', 'slide', 'burst', 'walling', 'feint', 'kick', 'kickMax', 'cd',
-  'dive', 'diveDir', 'land', 'lift', 'jumps', 'dash', 'recover', 'reach', 'wall', 'refresh', 'grace', 'buffer'];
+  'dive', 'diveDir', 'land', 'lift', 'jumps', 'dash', 'recover', 'reach', 'wall', 'refresh', 'grace', 'buffer', 'juke'];
 // Fields the host decides for everyone.
-const GAME = ['carry', 'trap', 'throwing', 'turn', 'drive', 'meet', 'lean', 'cheer', 'strike'];
+const GAME = ['carry', 'trap', 'throwing', 'turn', 'drive', 'meet', 'lean', 'cheer', 'strike', 'stun'];
 const PLAYER = [...OWN, ...GAME];
 const MATCH = ['hits', 'best', 'time', 'wait', 'goal', 'over', 'shot', 'last', 'carrier', 'receiver', 'hold', 'passes', 'charge', 'dribble',
-  'passTime', 'assistFrom', 'finish', 'seq', 'baseSpeed', 'safeUntil', 'pendingGoal'];
+  'passTime', 'assistFrom', 'finish', 'seq', 'baseSpeed', 'safeUntil', 'pendingGoal', 'loose', 'looseFrom', 'carryStart'];
 
 export function snapshot(m) {
   const s = { t: 'snap', w: wall(), b: {}, ps: [], score: m.score, request: m.request, links: m.links, stats: m.stats, ctrl: m.ctrl };
@@ -185,7 +185,7 @@ export function hostApplyInput(m, slot, msg, pending) {
 // Host: validate and apply a client's claimed ball contact, rewinding to when it happened.
 export function hostApplyHit(m, slot, msg) {
   const b = m.b;
-  if (msg.seq !== m.seq || m.carrier >= 0 || m.receiver >= 0 || m.over) return false;
+  if (msg.seq !== m.seq || m.loose || m.carrier >= 0 || m.receiver >= 0 || m.over) return false;
   if (m.goal >= 0 && !m.pendingGoal) return false;
   const age = clamp(wall() - msg.w, 0, 0.3);
   const end = b.team ? 20 : -20;
@@ -273,7 +273,11 @@ export class ClientMirror {
     if (!claiming) {
       Object.assign(m.b, s.b);
       if (m.carrier >= 0 && !m.dribble) m.placeBall(m.carrier);
-      else if (m.receiver < 0 && m.carrier < 0) {
+      else if (m.loose) {
+        // Free ball: replay the same bounce physics forward from the snapshot.
+        const n = clamp(Math.round((now - s.w) / DT), 0, 36);
+        for (let i = 0; i < n; i++) looseBall(m.b);
+      } else if (m.receiver < 0 && m.carrier < 0) {
         const end = m.b.team ? 20 : -20;
         const rate = m.b.speed / Math.max(0.01, Math.abs(end - m.b.sz));
         const t = Math.min(m.wait > 0 ? 1.06 : 1.04, s.b.t + (now - s.w) * rate * (m.wait > 0 && m.goal >= 0 ? 0.55 : 1));
@@ -281,10 +285,10 @@ export class ClientMirror {
         Object.assign(m.b, m.predict(t));
         m.b.z = m.b.sz + (end - m.b.sz) * t;
       }
-    } else if (m.carrier < 0 && m.receiver < 0) m.advanceFlight(1.04);
+    } else if (m.carrier < 0 && m.receiver < 0 && !m.loose) m.advanceFlight(1.04);
 
     // Local contact detection → optimistic hit + claim to the host.
-    if (m.wait <= 0 && m.carrier < 0 && m.receiver < 0 && !claiming && m.mode < 0) {
+    if (m.wait <= 0 && m.carrier < 0 && m.receiver < 0 && !m.loose && !claiming && m.mode < 0) {
       const prevT = Math.max(0, m.b.t - (DT * m.b.speed) / Math.max(0.01, Math.abs((m.b.team ? 20 : -20) - m.b.sz)));
       const pp = m.predict(prevT);
       const prev = { x: pp.x, y: pp.y, z: m.b.sz + ((m.b.team ? 20 : -20) - m.b.sz) * prevT };

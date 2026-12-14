@@ -19,6 +19,13 @@ Choose one:
 - **Drag and drop:** run `npm run build` and drop the `dist/` folder onto Netlify's deploy page.
 - **Connect the repo:** set the base directory to `kickback`. `netlify.toml` supplies the build command and the publish folder.
 
+## Possession rules
+
+- **Carrying:** catching the ball lets you carry it for 2.6 seconds. Carriers run slower than sprinting defenders, and holding the ball too long fumbles it loose.
+- **Tackles:** kick next to the rival carrier to poke the ball loose, or slide into them for a bigger knock. The ball pops free in the direction of the challenge, and anyone can win it. Run over a loose ball to collect it, or kick it for a first-time strike. A loose ball that rolls into a goal counts.
+- **Juke:** dash while carrying to sidestep and beat one challenge. A juke takes longer to recharge than a normal dash. A missed slide leaves the tackler on the floor for a moment.
+- **Curve:** shots swerve: the ball starts away from the corner you aim at and bends back in. Running across the ball as you strike adds extra spin.
+
 ## Play with friends
 
 1. One player taps **Play with Friends → Host a room** and reads out the 4-letter room code.

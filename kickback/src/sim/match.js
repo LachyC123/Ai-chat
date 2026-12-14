@@ -24,6 +24,15 @@ export const HUMAN_REACH = [1.72, 1.98, 2.22];
 export const DIVE_BONUS = 0.75;
 export const KICK_WINDOW = 0.2; // active kick time for humans (was 0.14)
 export const ASSIST_PULL = [0, 0.55, 0.9];
+// Possession balance.
+export const CARRY_TIME = 2.6; // seconds a carrier may hold the ball before fumbling it
+export const CARRY_TOP = 8; // carriers run slower than sprinting defenders (12)
+export const POKE_REACH = 1.3; // standing kick-tackle range (+0.25 for humans)
+export const SLIDE_REACH = 1.5; // slide-tackle range (+0.3 for humans)
+export const GRAB_REACH = 1.05; // loose-ball pickup radius (+0.25 for humans)
+export const BALL_FLOOR = 0.3;
+// Curve: how far a struck ball swerves off the straight line (metres per metre of aim).
+export const CURVE = 0.62;
 
 export const emptyInput = () => ({
   x: 0, z: 0, jump: false, dash: false, slide: false, sprint: false,
@@ -42,6 +51,7 @@ export function newPlayer(i) {
     land: 0, lift: 0, run: 0, stride: 0, strike: 0, cheer: 0, walling: false,
     carry: false, trap: 0, throwing: 0, reach: 0, turn: 0, drive: 0, meet: 0, lean: 0,
     dive: 0, diveDir: 0, recover: 0,
+    stun: 0, juke: 0, nograb: 0,
   };
 }
 
@@ -57,7 +67,13 @@ export function movePlayer(n, input, human = false) {
   n.trap -= DT;
   n.throwing -= DT;
   n.reach = r.catch ? 0.32 : n.reach - DT;
-  if (n.carry) r = { ...r, sprint: false, dash: false, slide: false, jump: false, fake: false };
+  n.stun -= DT;
+  n.juke -= DT;
+  n.nograb -= DT;
+  // Carriers can't sprint, jump or slide; dash becomes a juke (a sidestep that beats one tackle).
+  if (n.carry) r = { ...r, sprint: false, slide: false, jump: false, fake: false };
+  // Knocked off the ball: briefly stumbling, no actions.
+  if (n.stun > 0) r = { ...r, sprint: false, dash: false, slide: false, jump: false, fake: false, kick: false };
   n.land -= DT;
   n.lift -= DT;
   n.strike -= DT;
@@ -68,6 +84,7 @@ export function movePlayer(n, input, human = false) {
   n.pose -= DT;
   n.kick -= DT;
   n.cd -= DT;
+  if (n.slide > 0 && n.slide <= DT) n.recover = 0.2; // getting up after a slide: a committed move
   n.slide -= DT;
   n.burst -= DT;
   n.buffer = r.jump ? 0.12 : n.buffer - DT;
@@ -96,7 +113,16 @@ export function movePlayer(n, input, human = false) {
       n.jumps = Math.max(0, n.jumps - 1);
       if (walling) { n.vx = -Math.sign(n.x) * 12; n.burst = 0.18; }
     }
-    if (r.dash && n.dash) {
+    if (r.dash && n.dash && n.carry) {
+      // Juke: a short sidestep (stick direction, or across the body) that dodges challenges.
+      const lx = ax || az ? ax : (n.x > 0 ? -1 : 1), lz = ax || az ? az : 0;
+      const l = Math.hypot(lx, lz) || 1;
+      n.dash = 0;
+      n.burst = 0.12;
+      n.juke = 0.34;
+      n.vx = (lx / l) * 17;
+      n.vz = (lz / l) * 17;
+    } else if (r.dash && n.dash) {
       n.dash = 0;
       n.burst = 0.16;
       n.vx = ax * 28;
@@ -106,8 +132,9 @@ export function movePlayer(n, input, human = false) {
     if (r.slide && n.y > 0) n.vy = -22;
     else if (r.slide && n.slide < -0.3) n.slide = 0.32;
     if (n.burst <= 0) {
-      let top = n.slide > 0 ? 16 : r.sprint || walling ? 12 : 9;
+      let top = n.slide > 0 ? 16 : n.carry ? CARRY_TOP : r.sprint || walling ? 12 : 9;
       if (n.recover > 0) top *= 0.35;
+      if (n.stun > 0) top *= 0.3;
       // Humans get a snappier response curve (faster acceleration, quicker stops).
       const k = human ? (Math.abs(ax) + Math.abs(az) > 0.05 ? 0.26 : 0.3) : 0.21;
       n.vx += (ax * top - n.vx) * k;
@@ -123,7 +150,7 @@ export function movePlayer(n, input, human = false) {
     n.y = n.vy = n.wall = 0;
     n.jumps = 2;
     n.refresh = true;
-    if (n.burst < -0.22) n.dash = 1;
+    if (n.burst < (n.carry ? -1.2 : -0.22)) n.dash = 1; // a juke takes longer to recharge than a dash
     if (n.dive > 0.06) { n.dive = 0; n.recover = 0.18; }
   }
   if ((r.kick || r.fake) && n.cd <= 0 && n.dive <= 0) {
@@ -135,11 +162,28 @@ export function movePlayer(n, input, human = false) {
   }
 }
 
+// Free-ball physics: gravity, bounces, rolling friction, walls. Shared with network clients.
+export function looseBall(b) {
+  b.vy -= 22 * DT;
+  b.x += b.vx * DT;
+  b.y += b.vy * DT;
+  b.z += b.vz * DT;
+  if (b.y < BALL_FLOOR) {
+    b.y = BALL_FLOOR;
+    b.vy = b.vy < -1.6 ? -b.vy * 0.52 : 0;
+  }
+  const drag = b.y <= BALL_FLOOR + 1e-3 && b.vy === 0 ? 1 - 1.5 * DT : 1 - 0.25 * DT;
+  b.vx *= drag;
+  b.vz *= drag;
+  if (Math.abs(b.x) > 11.1) { b.x = Math.sign(b.x) * 11.1; b.vx = -b.vx * 0.7; }
+  if (Math.abs(b.z) > 19.45 && !(Math.abs(b.x) < 5.45 && b.y < 3.4)) { b.z = Math.sign(b.z) * 19.45; b.vz = -b.vz * 0.7; }
+}
+
 export function isMatchWon(a, b) {
   return Math.max(a, b) >= 7 && (Math.abs(a - b) >= 2 || Math.max(a, b) >= 10);
 }
 
-const newStats = () => ({ saves: 0, switches: 0, perfects: 0, firstTimes: 0, assists: 0, dives: 0, goals: 0 });
+const newStats = () => ({ saves: 0, switches: 0, perfects: 0, firstTimes: 0, assists: 0, dives: 0, goals: 0, tackles: 0, recoveries: 0 });
 
 export class Match {
   // ctrl[i]: 'human' or 'bot'. remote[i]: movement for this slot is applied from the network.
@@ -151,7 +195,7 @@ export class Match {
     this.remote = opts.remote || [false, false, false, false];
     this.net = !!opts.net;
     this.ps = [0, 1, 2, 3].map(newPlayer);
-    this.b = { x: 0, y: 1, z: 0, tx: 0, ty: 1, sx: 0, sy: 1, sz: 0, t: 0, bend: 0, team: 1, second: false, speed: 14 };
+    this.b = { x: 0, y: 1, z: 0, tx: 0, ty: 1, sx: 0, sy: 1, sz: 0, t: 0, bend: 0, team: 1, second: false, speed: 14, vx: 0, vy: 0, vz: 0 };
     this.score = [0, 0];
     this.hits = 0;
     this.best = 0;
@@ -183,6 +227,10 @@ export class Match {
     this.finish = '';
     this.seq = 0; // increments on every launch; lets network clients detect new flights
     this.pendingGoal = 0;
+    this.loose = false; // ball is bouncing free after a tackle or fumble
+    this.looseFrom = -1;
+    this.carryStart = 0;
+    this.jukeSeen = false;
     this.stats = [0, 1, 2, 3].map(newStats);
     this.event = () => {};
     this.reset();
@@ -212,19 +260,23 @@ export class Match {
 
   take(i, kind) {
     const r = this.ps[i], b = this.b;
-    const stolen = kind === 'STEAL!' || kind === 'INTERCEPT!';
+    const stolen = kind === 'STEAL!' || kind === 'INTERCEPT!' || kind === 'RECOVER!';
+    this.loose = false;
+    this.looseFrom = -1;
+    this.jukeSeen = false;
     if (stolen) {
       this.queuedShot = null;
       this.charge = this.passes = 0;
       this.assistFrom = -1;
-      b.speed = this.baseSpeed;
+      if (kind !== 'RECOVER!') b.speed = this.baseSpeed; // a scramble keeps the rally's pace
     }
     this.receiver = -1;
     this.carrier = i;
     this.last = i;
     this.dribble = false;
-    this.safeUntil = this.time + (stolen ? 1.27 : 0.23);
-    this.hold = 3;
+    this.safeUntil = this.time + (kind === 'RECOVER!' ? 0.45 : stolen ? 1.0 : 0.23);
+    this.hold = CARRY_TIME;
+    this.carryStart = this.time;
     r.meet = 0;
     r.carry = true;
     r.throwing = r.pose = r.strike = r.drive = 0;
@@ -301,9 +353,10 @@ export class Match {
     this.pendingGoal = 0;
     for (const e of this.ps) {
       e.carry = false;
-      e.trap = e.reach = e.throwing = e.drive = e.slide = e.meet = e.burst = e.lift = e.dive = 0;
+      e.trap = e.reach = e.throwing = e.drive = e.slide = e.meet = e.burst = e.lift = e.dive = e.stun = e.juke = 0;
       e.vx = e.vz = 0;
     }
+    this.loose = false;
     this.score[team]++;
     this.wait = this.mode < 0 ? 2.6 : 0.85;
     const scorer = this.last;
@@ -323,28 +376,47 @@ export class Match {
     if (this.mode < 0 && this.time >= this.safeUntil) {
       for (let i = 0; i < 4; i++) {
         const t = this.ps[i];
-        if (t.team === r.team || t.slide <= 0) continue;
-        if (Math.hypot(r.x - t.x, r.z - t.z, r.y - t.y) > 1.21 + (this.isBot(i) ? 0 : 0.3)) continue;
-        r.carry = false;
-        this.take(i, 'STEAL!');
+        if (t.team === r.team || t.stun > 0) continue;
+        const d = Math.hypot(r.x - t.x, r.z - t.z);
+        if (Math.abs(r.y - t.y) > 1.2) continue;
+        const human = !this.isBot(i);
+        const slide = t.slide > 0 && d < SLIDE_REACH + (human ? 0.3 : 0);
+        const poke = t.kick > 0 && !t.feint && d < POKE_REACH + (human ? 0.25 : 0);
+        if (!slide && !poke) continue;
+        if (r.juke > 0) {
+          // Beaten by the juke: the defender is left on the floor.
+          if (!this.jukeSeen) { this.jukeSeen = true; this.event('JUKE!', n); }
+          t.kick = 0;
+          if (slide) t.recover = 0.35;
+          continue;
+        }
+        this.knockLoose(i, slide ? 'TACKLE!' : 'POKE!');
         return;
       }
     }
     if (-r.z * r.side >= 19.38 && Math.abs(r.x) < 5.45 && b.y < 5.5) { this.goalFor(r.team, 'RUN-IN'); return; }
     const bot = this.isBot(n);
-    const mateCalled = bot && this.partnerHuman(n) && this.request[r.team] > 0 && this.hold < 2.74;
-    const drillReturn = this.mode === 0 && n === 1 && this.hold < 2.3;
-    const firstPass = bot && this.passes === 0 && this.hold < 2.38 &&
+    const held = CARRY_TIME - this.hold; // seconds since the catch
+    const mateCalled = bot && this.partnerHuman(n) && this.request[r.team] > 0 && held > 0.26;
+    const drillReturn = this.mode === 0 && n === 1 && held > 0.7;
+    const firstPass = bot && this.passes === 0 && held > 0.62 &&
       (this.partnerHuman(n) || this.ps[n ^ 1].z * r.side < r.z * r.side - 3);
-    const oneTwo = bot && !this.partnerHuman(n) && this.passes === 1 && this.hold < 2.54 &&
+    const oneTwo = bot && !this.partnerHuman(n) && this.passes === 1 && held > 0.46 &&
       this.ps[n ^ 1].z * r.side < r.z * r.side + 2;
     const timeUp = !this.dribble && this.hold <= 1e-6;
-    if (!timeUp && this.passes < 2 && (bot ? mateCalled || drillReturn || firstPass || oneTwo : e.pass)) {
+    if (timeUp) {
+      // Held too long: the ball squirts loose ahead of the carrier.
+      this.knockLoose(-1, 'FUMBLE!');
+      return;
+    }
+    if (this.passes < 2 && (bot ? mateCalled || drillReturn || firstPass || oneTwo : e.pass)) {
       this.send(n);
       return;
     }
-    if (!(bot ? this.hold < 1.86 : e.kick) && !timeUp) return;
-    if (timeUp) { this.charge = this.passes = 0; this.assistFrom = -1; }
+    // Bots under pressure get rid of it early.
+    const pressed = bot && this.mode < 0 && held > ([0.5, 0.42, 0.36, 0.3][this.level] ?? 0.36) &&
+      this.ps.some((t) => t.team !== r.team && Math.hypot(t.x - r.x, t.z - r.z) < 2);
+    if (!(bot ? held > 1.14 || pressed : e.kick)) return;
     const charged = this.charge > 0;
     r.drive = charged ? 0.4 : 0;
     r.trap = r.throwing = 0;
@@ -358,14 +430,108 @@ export class Match {
     const corner = [3.1, 3.9, 4.4, 4.6][this.level] ?? 4.6;
     const keeper = this.keeperOf(r.team ^ 1);
     const f = this.fwd(e, r);
-    this.launch(
-      r.team,
-      timeUp ? 0 : bot ? (keeper.x > 0 ? -corner : corner) : e.x * 4.9,
-      timeUp ? 1 : bot ? 2.45 : f > 0.3 ? 4 : 1.6,
-      charged,
-      timeUp ? 11 : b.speed,
-    );
-    this.event(timeUp ? 'TIME!' : this.firstTime ? 'FIRST TIME!' : charged ? 'COMBO!' : 'SHOT!', n);
+    const tx = bot ? (keeper.x > 0 ? -corner : corner) : e.x * 4.9;
+    this.launch(r.team, tx, bot ? 2.45 : f > 0.3 ? 4 : 1.6, charged, b.speed,
+      this.curveFor(n, tx, bot ? 0.55 + 0.15 * this.level : 1));
+    this.event(this.firstTime ? 'FIRST TIME!' : charged ? 'COMBO!' : 'SHOT!', n);
+  }
+
+  // Swerve for a strike by slot n aimed at tx: the ball starts away from the target and bends in.
+  // Running across the ball adds sidespin.
+  curveFor(n, tx, amount = 1) {
+    const p = this.ps[n], b = this.b;
+    const bend = (-tx * CURVE - p.vx * 0.14) * amount;
+    // Keep the whole arc (widest near the middle of the flight) inside the side walls.
+    const mid = (b.x + tx) / 2;
+    return clamp(bend, -10.6 - mid, 10.6 - mid);
+  }
+
+  // The carrier loses the ball: it pops free and bounces until someone claims it.
+  // by = tackler slot (or -1 for a fumble).
+  knockLoose(by, kind) {
+    const n = this.carrier, r = this.ps[n], b = this.b;
+    const t = by >= 0 ? this.ps[by] : null;
+    let dx, dz, speed, up;
+    if (t) {
+      const ox = b.x - t.x, oz = b.z - t.z, ol = Math.hypot(ox, oz) || 1;
+      const vl = Math.hypot(t.vx, t.vz) || 1;
+      const w = kind === 'TACKLE!' ? 0.6 : 0.25;
+      dx = (ox / ol) * (1 - w) + (t.vx / vl) * w;
+      dz = (oz / ol) * (1 - w) + (t.vz / vl) * w;
+      speed = kind === 'TACKLE!' ? 9 + Math.random() * 3 : 7 + Math.random() * 2;
+      up = kind === 'TACKLE!' ? 4.6 : 3.4;
+    } else {
+      dx = r.vx * 0.1; dz = -r.side;
+      speed = 5 + Math.random() * 1.5;
+      up = 2.6;
+    }
+    const spread = (Math.random() - 0.5) * (kind === 'POKE!' ? 1.3 : 0.8);
+    const c = Math.cos(spread), s = Math.sin(spread), l = Math.hypot(dx, dz) || 1;
+    const ux = (dx * c - dz * s) / l, uz = (dx * s + dz * c) / l;
+    this.carrier = -1;
+    this.loose = true;
+    this.looseFrom = n;
+    this.dribble = false;
+    this.queuedShot = null;
+    this.charge = this.passes = 0;
+    this.assistFrom = -1;
+    this.hold = 0;
+    r.carry = false;
+    r.trap = r.throwing = 0;
+    r.stun = t ? (kind === 'TACKLE!' ? 0.6 : 0.4) : 0.15;
+    r.nograb = r.stun + 0.15;
+    r.vx *= 0.3; r.vz *= 0.3;
+    if (t) {
+      t.kick = 0;
+      t.strike = 0.24;
+      t.pose = 0.22;
+      t.nograb = kind === 'TACKLE!' ? 0.45 : 0.32; // the ball must really run loose before the tackler can claim it
+      this.stats[by].tackles++;
+      this.last = by;
+    }
+    Object.assign(b, { vx: ux * speed, vy: up, vz: uz * speed, team: t ? t.team : r.team, t: 1, second: false });
+    this.seq++;
+    this.event(kind, t ? by : n);
+  }
+
+  // One step of free-ball physics, then pickups / first-time strikes.
+  looseStep(count) {
+    const b = this.b;
+    looseBall(b);
+    // Rolling into a goal mouth counts.
+    if (Math.abs(b.z) >= 19.45 && Math.abs(b.x) < 5.45 && b.y < 3.4) {
+      this.goalFor(b.z < 0 ? 0 : 1, 'SCRAMBLE');
+      return;
+    }
+    for (let i = 0; i < count; i++) {
+      const p = this.ps[i];
+      if (p.stun > 0 || p.nograb > 0 || p.dive > 0) continue;
+      const human = !this.isBot(i);
+      const d = Math.hypot(b.x - p.x, b.z - p.z);
+      const h = b.y - p.y;
+      if (h > 2.4 || h < -0.5) continue;
+      if (p.kick > 0 && !p.feint && d < GRAB_REACH + 0.45 + (human ? 0.25 : 0)) {
+        // First-time strike off the loose ball.
+        this.loose = false;
+        this.last = i;
+        b.speed = Math.max(this.baseSpeed, 16);
+        b.x = clamp(b.x, -11, 11);
+        const inp = this.looseInput?.[i] || emptyInput();
+        const f = human ? this.fwd(inp, p) : 1;
+        const keeper = this.keeperOf(p.team ^ 1);
+        const tx = human ? inp.x * 4.9 : (keeper.x > 0 ? -3.6 : 3.6);
+        p.kick = 0; p.strike = 0.24; p.pose = 0.22;
+        this.stats[i].recoveries++;
+        this.launch(p.team, tx, human ? (f > 0.3 ? 4 : 1.6) : 2, false, b.speed, this.curveFor(i, tx, human ? 1 : 0.7));
+        this.event('SCRAMBLE!', i);
+        return;
+      }
+      if (d < GRAB_REACH + (human ? 0.25 : 0) && h < 1.9) {
+        this.stats[i].recoveries++;
+        this.take(i, 'RECOVER!');
+        return;
+      }
+    }
   }
 
   reset(keepShot = false) {
@@ -379,6 +545,8 @@ export class Match {
     this.goal = -1;
     this.last = 1;
     this.carrier = this.receiver = this.assistFrom = -1;
+    this.loose = false;
+    this.looseFrom = -1;
     this.charge = this.passes = this.hold = 0;
     this.request = [0, 0];
     this.dribble = false;
@@ -405,12 +573,13 @@ export class Match {
     }
   }
 
-  launch(team, tx, ty, second, speed = 14 * 1.07 ** this.hits) {
+  launch(team, tx, ty, second, speed = 14 * 1.07 ** this.hits, bend) {
     const b = this.b;
     Object.assign(b, {
       sx: b.x, sy: b.y, sz: b.z, tx, ty, t: 0, team, second,
-      bend: second ? -tx * 0.32 : tx * 0.22,
+      bend: bend ?? (second ? -tx * 0.32 : tx * 0.22),
       speed: Math.min(MAX_SPEED, speed),
+      vx: 0, vy: 0, vz: 0,
     });
     this.seq++;
     for (const e of this.ps) {
@@ -432,7 +601,7 @@ export class Match {
   // True when a kick pressed right now by `slot` would connect.
   kickCue(slot) {
     const t = this.ps[slot], n = this.b;
-    if (this.carrier >= 0 || this.receiver >= 0 || this.wait > 0 || this.mode === 0 || this.mode === 1 || !this.eligible(t) || t.cd > 0) return false;
+    if (this.loose || this.carrier >= 0 || this.receiver >= 0 || this.wait > 0 || this.mode === 0 || this.mode === 1 || !this.eligible(t) || t.cd > 0) return false;
     const end = n.team ? 20 : -20;
     const rel = n.speed * (n.team ? 1 : -1) - t.vz;
     const a = clamp((t.z - n.z) / (rel || 0.001), 0, 0.14);
@@ -449,13 +618,45 @@ export class Match {
     const fwd = n % 2 === 1;
     let depth = fwd ? 6 : 17;
     let tx = fwd ? (a.x > 0 ? -3 : 3) : 0;
-    if (this.carrier >= 0 || this.receiver >= 0) {
+    if (this.loose) {
+      // Nearest player of each team chases the free ball (leading it); the keeper only leaves
+      // the goal when the ball is in their own third.
+      const lead = clamp(Math.hypot(a.x - r.x, a.z - r.z) / 14, 0, 0.6);
+      const gx = a.x + a.vx * lead, gz = a.z + a.vz * lead;
+      const dist = (p) => (p.stun > 0 ? 99 : Math.hypot(a.x - p.x, a.z - p.z));
+      const mate = this.ps[n ^ 1];
+      const chaser = dist(r) <= dist(mate) || (!fwd && a.z * r.side > 9);
+      if (chaser && (fwd || a.z * r.side > 6 || dist(r) < 4)) {
+        tx = gx; depth = gz * r.side;
+        // Attacking end: hit it first time instead of stopping to pick it up.
+        if (Math.hypot(a.x - r.x, a.z - r.z) < 2 && -a.z * r.side > 7 && r.cd <= 0 && Math.random() < 0.04 * (this.level + 1)) o.kick = true;
+      } else if (!fwd) { tx = clamp(a.x, -4.7, 4.7); depth = 17.5; }
+      else { tx = a.x > 0 ? -4 : 4; depth = clamp(a.z * r.side - 6, -14, 8); }
+    } else if (this.carrier >= 0 || this.receiver >= 0) {
       const t = this.ps[this.carrier >= 0 ? this.carrier : this.last];
       if (this.carrier === n) { depth = -19.6; tx = clamp(r.x, -4, 4); }
       else if (t.team === r.team) { tx = t.x >= 0 ? -4.8 : 4.8; depth = clamp(t.z * r.side - 9, -16, 10); }
       else if (fwd) { tx = t.x; depth = t.z * r.side + 1; }
+      // Keeper: hold the line, but rush a carrier who gets close.
+      else if (this.carrier >= 0 && t.z * r.side > 12.5) { tx = t.x; depth = t.z * r.side + 0.8; }
       else { tx = clamp(t.x, -4.7, 4.7); depth = 18.4; }
-      if (this.carrier >= 0 && t.team !== r.team && this.time >= this.safeUntil && Math.hypot(t.x - r.x, t.z - r.z) < 2.15) o.slide = true;
+      if (this.carrier >= 0 && t.team !== r.team && this.mode < 0 && this.time >= this.safeUntil && r.stun <= 0) {
+        // Challenge after a level-based read of the carrier: poke up close, slide from a bit further.
+        const d = Math.hypot(t.x - r.x, t.z - r.z);
+        const read = this.time - this.carryStart > ([0.7, 0.55, 0.42, 0.3][this.level] ?? 0.42);
+        if (read && d < POKE_REACH - 0.05 && r.cd <= 0 && Math.random() < ([0.04, 0.06, 0.09, 0.12][this.level] ?? 0.09)) o.kick = true;
+        else if (read && d < SLIDE_REACH + 0.25 && d > 0.9 && r.slide < -0.3 && Math.random() < ([0.015, 0.03, 0.045, 0.06][this.level] ?? 0.04)) o.slide = true;
+      }
+      if (this.carrier === n && this.mode < 0) {
+        // Carrier: juke a defender closing from in front.
+        const threat = this.ps.find((q) => q.team !== r.team && q.stun <= 0 && Math.hypot(q.x - r.x, q.z - r.z) < 2.6 && (r.z - q.z) * r.side > -0.5);
+        if (threat && r.dash && this.level > 0 && Math.random() < ([0, 0.012, 0.022, 0.035][this.level] ?? 0.02)) {
+          o.dash = true;
+          o.x = threat.x > r.x ? -1 : 1;
+          o.z = 0;
+          return o;
+        }
+      }
     } else if (r.lag < 0 && this.eligible(r) && (!own || fwd)) {
       const t = clamp((r.side * depth - a.sz) / ((a.team ? 20 : -20) - a.sz || 1), a.t, 1);
       const p = this.predict(t);
@@ -512,12 +713,16 @@ export class Match {
     const human = !this.isBot(t);
     const spread = [0.55, 0.75, 0.9, 1][this.level] ?? 1;
     const f = human ? this.fwd(inp, a) : 0;
+    const tx = human ? inp.x * (diveSave ? 3.4 : 4.9) : (Math.random() - 0.5) * 9.8 * spread;
+    // Perfect contact puts the most whip on it; dive saves are mostly blocks.
+    const whip = human ? (diveSave ? 0.35 : perfect ? 1.2 : 0.95) : 0.45 + 0.4 * spread * Math.random();
     this.launch(
       a.team,
-      human ? inp.x * (diveSave ? 3.4 : 4.9) : (Math.random() - 0.5) * 9.8 * spread,
+      tx,
       human ? (diveSave ? 1.6 : f > 0.3 ? 4.6 : f < -0.3 ? 0.65 : 1.5) : 0.8 + Math.random() * 3.7 * spread,
       same,
       r.speed,
+      this.curveFor(t, tx, whip),
     );
     if (diveSave) this.stats[t].dives++;
     if (!same && perfect && !diveSave) this.stats[t].perfects++;
@@ -607,6 +812,11 @@ export class Match {
       this.carryStep(inputs[this.carrier] || emptyInput());
       return;
     }
+    if (this.loose) {
+      this.looseInput = inputs;
+      this.looseStep(count);
+      return;
+    }
     const prev = { x: b.x, y: b.y, z: b.z };
     this.advanceFlight(this.net ? 1.04 : 1);
     if (this.mode === 6) {
@@ -638,7 +848,7 @@ export class Match {
 // Where (and when) the ball will cross this player's depth, for the timing ring and assists.
 export function intercept(m, slot) {
   const n = m.ps[slot], r = m.b;
-  if (m.wait > 0 || m.goal >= 0 || m.mode === 0 || m.mode === 1 || m.receiver >= 0 || m.carrier >= 0 || !m.eligible(n)) return;
+  if (m.loose || m.wait > 0 || m.goal >= 0 || m.mode === 0 || m.mode === 1 || m.receiver >= 0 || m.carrier >= 0 || !m.eligible(n)) return;
   const dir = r.team ? 1 : -1;
   const seconds = ((n.z - r.z) * dir) / r.speed;
   if (seconds < 0 || seconds > 1.25) return;
@@ -696,4 +906,22 @@ export function tryDive(m, slot, inp) {
   m.event('DIVE', slot);
   inp.kick = false;
   return true;
+}
+
+// HUD / input cues. 'poke' or 'slide' when slot can challenge the rival carrier right now.
+export function tackleCue(m, slot) {
+  if (m.mode >= 0 || m.carrier < 0 || m.wait > 0 || m.time < m.safeUntil) return null;
+  const p = m.ps[slot], c = m.ps[m.carrier];
+  if (c.team === p.team || p.stun > 0) return null;
+  const d = Math.hypot(c.x - p.x, c.z - p.z);
+  const bonus = m.isBot(slot) ? 0 : 1;
+  if (d < POKE_REACH + 0.25 * bonus + 0.35) return 'poke';
+  if (d < SLIDE_REACH + 0.3 * bonus + 1.2) return 'slide';
+  return null;
+}
+// Distance from slot to a loose ball (Infinity when the ball is not loose).
+export function looseDist(m, slot) {
+  if (!m.loose) return Infinity;
+  const p = m.ps[slot];
+  return Math.hypot(m.b.x - p.x, m.b.z - p.z);
 }

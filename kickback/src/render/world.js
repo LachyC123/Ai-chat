@@ -263,6 +263,7 @@ export function createWorld(canvas, opts = {}) {
   const v3 = new THREE.Vector3();
 
   // view: { me, yaw, pitch, tracking, reduce, replay, hidden, alt, dt }
+  const spin = { x: 0, y: 0 };
   function draw(m, view) {
     const { ps, b, time } = m;
     const me = view.me ?? 0, mate = me ^ 1;
@@ -312,7 +313,11 @@ export function createWorld(canvas, opts = {}) {
     const trap = held ? clamp(ps[m.carrier].trap / 0.29, 0, 1) : 0;
     const squash = held ? 0.16 * trap * trap : m.wait <= 0 && !m.dribble && (m.hits || m.charge || m.receiver >= 0) ? 0.23 * Math.max(0, 1 - b.t * 8) : 0;
     ball.position.set(b.x, b.y, b.z);
-    ball.rotation.set(held ? 0.35 + trap * 1.2 : time * (7 + b.speed * 0.3), held ? 0.18 + trap * 0.65 : time * 5, 0);
+    const sdt = Math.min(0.05, view.dt || 0.016);
+    if (m.loose) { spin.x += sdt * Math.hypot(b.vx, b.vz) * 1.9; spin.y = Math.atan2(b.vx, b.vz); } // rolling
+    else if (!held) { spin.x += sdt * (7 + b.speed * 0.3); spin.y += sdt * (5 + Math.abs(b.bend) * 5) * (b.bend < 0 ? -1 : 1); } // sidespin sells the curve
+    if (held) ball.rotation.set(0.35 + trap * 1.2, 0.18 + trap * 0.65, 0);
+    else ball.rotation.set(spin.x, spin.y, 0);
     ball.scale.set(1 - squash, 1 - squash, 1 + squash);
     ballRing.position.set(b.x, 0.05, b.z);
     trail(m, ball.visible && m.carrier < 0, view.alt);
