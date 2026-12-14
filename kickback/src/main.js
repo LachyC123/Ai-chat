@@ -71,7 +71,12 @@ const rig = {
   follow(dx, dz, dt, slow) {
     if (!this.tracking) return;
     if (Math.hypot(dx, dz) > 1.1) {
-      const d = Math.atan2(dx, -dz) - this.yaw, w = Math.atan2(Math.sin(d), Math.cos(d)), lim = (slow ? 3.8 : 7.8) * dt;
+      // Lean toward the ball but always keep facing up-court (never swing round behind the player),
+      // so "up" on the stick keeps meaning "towards the rival goal".
+      const sb = Math.sin(this.base), cb = Math.cos(this.base);
+      const forward = dx * sb - dz * cb, lateral = dx * cb + dz * sb;
+      const want = this.base + clamp(Math.atan2(lateral, Math.max(forward, 7)), -0.95, 0.95);
+      const d = want - this.yaw, w = Math.atan2(Math.sin(d), Math.cos(d)), lim = (slow ? 3.8 : 7.8) * dt;
       this.yaw += clamp(w * (1 - Math.exp(-dt * 10)), -lim, lim);
     }
     this.pitch *= Math.exp(-dt * 10);
@@ -82,7 +87,7 @@ const rig = {
 let world = null;
 let N = new Match();
 // Test hook (?debug): exposes the live match for automated browser checks.
-if (new URLSearchParams(location.search).has('debug')) window.__kb = { get N() { return N; } };
+if (new URLSearchParams(location.search).has('debug')) window.__kb = { get N() { return N; }, get stick() { return [stickX, stickY, padId]; }, get yaw() { return rig.yaw; } };
 let playing = false, screen = '', inMatch = false, rebind = -1;
 let ME = 0;
 let session = null, role = 'solo', mirror = null, roster = null; // roster: per-slot {name, body}
@@ -168,7 +173,7 @@ function show(name) {
   }
   if (name === 'keys') {
     panel('Controls',
-      '<p><b>Saving:</b> watch the gold ring close in on the ball — kick as it locks on. Kick when the ball is just out of reach to <b>dive</b>. Save assist nudges you toward the ball’s line.</p>' +
+      '<p><b>Saving:</b> watch the gold ring close in on the ball — kick as it locks on. Kick when the ball is just out of reach to <b>dive</b>. Save assist helps you stop on the ball’s line while you steer — it never moves you by itself.</p>' +
       '<p>Tap or click to volley. C catches below 26 m/s and cools the ball by 20%. V passes or calls for a pass. Tap Kick in the final moments of a pass to shoot first time. A cyan ring signals a high ball. Carry for three seconds or run across the goal line. Each volley adds 7% speed; two passes add +16% then +24%. Drag to look around. Right click to fake. Controller: A jump, B dash, X slide, RT volley, LT fake, RB sprint, LB catch, D-pad up pass, Y ball cam. Select a key to change it.</p>' +
       ['Forward', 'Back', 'Left', 'Right', 'Jump', 'Dash', 'Slide', 'Sprint', 'Tracking', 'Volley', 'Feint'].map((k, i) => btn('k' + i, k + '　' + T.keys[i])).join('') +
       btn('settings', 'Back'));

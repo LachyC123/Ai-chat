@@ -23,7 +23,7 @@ export const BOT_REACH = 1.62;
 export const HUMAN_REACH = [1.72, 1.98, 2.22];
 export const DIVE_BONUS = 0.75;
 export const KICK_WINDOW = 0.2; // active kick time for humans (was 0.14)
-export const ASSIST_PULL = [0, 0.55, 0.9];
+export const ASSIST_PULL = [0, 0.3, 0.55];
 // Possession balance.
 export const CARRY_TIME = 2.6; // seconds a carrier may hold the ball before fumbling it
 export const CARRY_TOP = 8; // carriers run slower than sprinting defenders (12)
@@ -857,10 +857,13 @@ export function intercept(m, slot) {
   return { seconds, x, y, z: n.z, jump: y > n.y + 2.55 };
 }
 
-// Gentle lateral magnetism toward the incoming ball's line for human players.
+// Steering help for human players. It never moves an athlete on its own: it only corrects the
+// sideways part of a stick that is already pushing toward the incoming ball's line, easing off as
+// the player arrives so they stop on the line instead of overshooting.
 export function assistInput(m, slot, inp) {
   const pull = ASSIST_PULL[m.assist[slot] ?? 1];
   if (!pull) return;
+  if (Math.hypot(inp.x, inp.z) < 0.25) return; // stick idle: hands off
   const p = m.ps[slot];
   if (m.b.team === p.team || p.dive > 0) return;
   const hit = intercept(m, slot);
@@ -872,10 +875,10 @@ export function assistInput(m, slot, inp) {
     if (m.eligible(mp) && Math.abs(hit.x - mp.x) + 0.4 < Math.abs(hit.x - p.x) && mp.z * mp.side > p.z * p.side - 2) return;
   }
   const dx = hit.x - p.x;
-  if (Math.abs(dx) < 0.3 || Math.abs(dx) > 6.5) return;
-  if (inp.x * dx < -0.35) return; // the player is deliberately moving away
-  inp.x = clamp(inp.x + clamp(dx * 0.75, -1, 1) * pull, -1, 1);
-  if (Math.abs(dx) > 1.2) inp.sprint = true;
+  if (Math.abs(dx) > 6.5) return;
+  if (inp.x * dx <= 0) return; // only help when already steering toward the ball's side
+  const want = clamp(dx * 0.6, -1, 1);
+  inp.x = clamp(inp.x + (want - inp.x) * pull, -1, 1);
 }
 
 // Pressing kick with the ball just out of reach launches a dive toward it.

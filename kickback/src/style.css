@@ -364,9 +364,12 @@ p {
   pointer-events: none;
   display: none;
 }
+/* The stick is only a picture: touches pass through it to the canvas, which runs the joystick. */
+#pad {
+  pointer-events: none;
+}
 #pad,
 #actions button {
-  pointer-events: auto;
   background: #15103785;
   border: 2px solid #fff9;
   border-radius: 50%;
@@ -387,6 +390,7 @@ p {
   height: 46px;
 }
 #actions button {
+  pointer-events: auto;
   width: 64px;
   height: 64px;
   bottom: 10%;

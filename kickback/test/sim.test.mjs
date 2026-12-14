@@ -80,6 +80,16 @@ for (const juke of [false, true]) {
   check((events['RECOVER!'] || 0) > 0, 'loose balls were never recovered');
   if (juke) check((events['JUKE!'] || 0) > 0, 'jukes never beat a challenge');
 }
+// Save assist must never move a player who isn't touching the stick.
+for (const level of [1, 2]) {
+  const m = new Match(-1, 1, { ctrl: ['human', 'bot', 'bot', 'bot'], assist: [level, 1, 1, 1] });
+  m.wait = 0;
+  m.ps[0].x = -4;
+  m.b.x = 4; m.b.y = 1.2; m.b.z = 0;
+  m.launch(1, 4, 1.2, false, 14, 0);
+  for (let k = 0; k < 90; k++) m.step([emptyInput(), null, null, null]);
+  check(Math.abs(m.ps[0].x + 4) < 1e-6, 'assist level ' + level + ' moved an idle player by ' + (m.ps[0].x + 4).toFixed(2));
+}
 console.log('longest loose ball', looseMax.toFixed(2) + 's');
 check(looseMax < 12, 'a loose ball went unclaimed for too long');
 console.log(failures ? failures + ' FAILURES' : 'PASS');
