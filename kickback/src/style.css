@@ -1717,3 +1717,62 @@ main:has(.roster) {
     flex-wrap: wrap;
   }
 }
+
+/* Ability art */
+.roster .kit > div.active {
+  background:
+    linear-gradient(100deg, #120c35 0%, #120c35f0 42%, #120c3599 70%, color-mix(in srgb, var(--kc) 30%, #120c3500) 100%),
+    var(--art) right center / auto 100% no-repeat,
+    #120c35;
+}
+#cutin {
+  --kc: #ffdd31;
+  pointer-events: none;
+  position: absolute;
+  left: -3vw;
+  top: 20%;
+  width: min(72vw, 820px);
+  height: min(30vh, 260px);
+  overflow: hidden;
+  background: #120c35;
+  border-top: 4px solid var(--kc);
+  border-bottom: 4px solid var(--kc);
+  box-shadow: 0 0 40px color-mix(in srgb, var(--kc) 60%, transparent);
+  z-index: 2;
+}
+#cutin[hidden] {
+  display: none;
+}
+#cutin img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 30% 40%;
+  transform: skew(12deg) scale(1.15);
+  -webkit-mask-image: linear-gradient(90deg, #000 55%, transparent);
+  mask-image: linear-gradient(90deg, #000 55%, transparent);
+}
+#cutin div {
+  position: absolute;
+  right: 5%;
+  bottom: 10%;
+  text-align: right;
+  transform: skew(12deg);
+}
+#cutin small {
+  display: block;
+  color: var(--kc);
+  letter-spacing: 0.2em;
+  font: 700 clamp(10px, 1.5vw, 15px) Barlow Condensed;
+}
+#cutin b {
+  display: block;
+  font: 400 clamp(26px, 5.4vw, 64px) Anton;
+  text-transform: uppercase;
+  line-height: 1;
+  text-shadow:
+    0.04em 0.05em var(--kc),
+    0.08em 0.1em #120c35;
+}

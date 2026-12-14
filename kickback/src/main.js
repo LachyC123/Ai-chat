@@ -187,7 +187,7 @@ function show(name) {
       NAMES.map((n, i) => btn('a' + i, '<img src="' + asset(n.toLowerCase() + '-card.webp') + '"><strong>' + n + '</strong><small style="--kc:' + KITS[i].color + '">' + kitIcon(ROLE_ICON[i]) + KITS[i].role.toUpperCase() + '</small>', T.id === i ? 'selected' : '')).join('') +
       '</div><article class="kit" style="--kc:' + k.color + '">' +
       '<div><i>' + kitIcon(ROLE_ICON[T.id]) + '</i><small>PASSIVE　•　ALWAYS ON</small><b>' + k.passive.name + '</b><p>' + k.passive.text + '</p></div>' +
-      '<div class="active"><i>' + kitIcon(k.ability.key) + '</i><small>ABILITY　•　' + k.ability.cooldown + 's COOLDOWN</small><b>' + k.ability.name + '</b><p>' + k.ability.text + '</p></div>' +
+      '<div class="active" style="--art:url(' + new URL(asset(k.ability.key + '-art.webp'), location.href).href + ')"><i>' + kitIcon(k.ability.key) + '</i><small>ABILITY　•　' + k.ability.cooldown + 's COOLDOWN</small><b>' + k.ability.name + '</b><p>' + k.ability.text + '</p></div>' +
       '</article><aside>' + back + btn('inspect', '3D View') + btn('alt', 'Kit • ' + (T.alt ? 'Lagoon' : 'Tangerine')) + btn('play', 'Quick match »', 'selected') + '</aside></section>';
   }
   if (name === 'settings') {
@@ -445,6 +445,27 @@ function onEvent(kind, who = -1, extra = {}) {
   if (goal) [494, 587, 784].forEach((f, i) => setTimeout(() => audio?.tone(f, 0.45, 0.09), 100 + i * 100));
 }
 
+// Super-move banner: the athlete's ability art sweeps across the screen when you cast.
+function cutIn(kit) {
+  const el = $('#cutin');
+  if (T.reduce) return;
+  el.querySelector('img').src = asset(kit.ability.key + '-art.webp');
+  el.querySelector('small').textContent = kit.role.toUpperCase() + '　•　ABILITY';
+  el.querySelector('b').textContent = kit.ability.name;
+  el.style.setProperty('--kc', kit.color);
+  el.hidden = false;
+  el.getAnimations().forEach((a) => a.cancel());
+  const a = el.animate([
+    { transform: 'translateX(-110%) skew(-12deg)', opacity: 0.4, easing: 'cubic-bezier(.2,.9,.3,1)' },
+    { transform: 'translateX(0) skew(-12deg)', opacity: 1, offset: 0.18 },
+    { transform: 'translateX(3%) skew(-12deg)', opacity: 1, offset: 0.78, easing: 'cubic-bezier(.6,0,.9,.5)' },
+    { transform: 'translateX(120%) skew(-12deg)', opacity: 0 },
+  ], { duration: 1000 });
+  a.onfinish = () => (el.hidden = true);
+}
+// Preload the art so the first cast never shows an empty banner.
+KITS.forEach((k) => { new Image().src = asset(k.ability.key + '-art.webp'); });
+
 // Ability moments. Returns true when the event was an ability event.
 function onAbility(kind, who, extra, mine, ally, snd) {
   const fx = world.fx, b = N.b, p = who >= 0 ? N.ps[who] : null, kit = p ? KITS[p.kit] : null;
@@ -468,7 +489,7 @@ function onAbility(kind, who, extra, mine, ally, snd) {
       audio?.sweep(1600, 300, 0.16, mine ? 0.3 : 0.16);
       snd('rush', mine ? 0.5 : 0.3, 1.6);
     }
-    if (mine) { rumble(kind === 'BLINK' ? 22 : 30); hype = Math.max(hype, 0.55); }
+    if (mine) { rumble(kind === 'BLINK' ? 22 : 30); hype = Math.max(hype, 0.55); cutIn(kit); }
     say((mine ? '' : (slotName(who).toUpperCase() + '　')) + c, 0.6);
     return true;
   }
